@@ -4,6 +4,10 @@
 
 Todo el procesamiento de lenguaje y embeddings corre localmente con **Ollama** (`gemma3:4b` + `embeddinggemma`), sin costos por token.
 
+> **Documentación adicional del proyecto:**
+> - [GUIA_USO_Y_PREGUNTAS.md](GUIA_USO_Y_PREGUNTAS.md) — Guía paso a paso de ejecución y +25 preguntas listas para probar/sustentar.
+> - [COMPARATIVA_BASE_VS_UNIBOT.md](COMPARATIVA_BASE_VS_UNIBOT.md) — Cuadro comparativo entre la plantilla base (`asistente-superfresco`) y todas las mejoras de **UniBot**.
+
 ---
 
 ## Arquitectura General del Agente Híbrido
@@ -55,12 +59,15 @@ unibot-rag-dw/
 ├── requirements.txt                 Dependencias de Python (Python 3.12)
 ├── generar_datos_sinteticos_dw.py   Genera datos/02_semilla_universidad.sql (semilla fija)
 ├── cargar_dw.py                     Crea el esquema estrella, carga datos y rol solo lectura
-├── generar_documentos_demo.py       Genera DOCX, PDF digital, PDF escaneado e imagen PNG
+├── generar_documentos_demo.py       Genera 8 documentos (DOCX, PDF digitales, 2 PDF escaneados y 1 PNG)
 ├── indexar.py                       Extrae (digital + OCR), fragmenta, vectoriza e indexa en ChromaDB
-├── preguntar.py                     Consola interactiva de pruebas locales
-├── bot_telegram.py                  Bot de Telegram (texto, botones y análisis de fotos/PDFs escaneados)
+├── preguntar.py                     Consola interactiva (memoria corta, métricas y gráficas)
+├── bot_telegram.py                  Bot de Telegram (texto, gráficas PNG automáticas, /nuevo, /metricas y escaneados)
 ├── iniciar_pg_local.sh              Utilidad opcional para PostgreSQL 18 local sin sudo (puerto 5433)
-├── tests_verificacion.py            Suite de 5 pruebas integrales (OCR, RAG, OLAP, Seguridad, Híbrido)
+├── tests_verificacion.py            Suite de 6 pruebas integrales (OCR, 8 docs, Estrella, Nuevos módulos, Seguridad, Híbrido)
+├── evaluar_bot.py                   Evaluación automática de calidad (10 casos con % de aciertos y latencia)
+├── GUIA_USO_Y_PREGUNTAS.md          Guía operativa completa y catálogo de +25 preguntas de prueba
+├── COMPARATIVA_BASE_VS_UNIBOT.md    Cuadro comparativo detallado frente al proyecto base
 ├── ver_base.py / ver_vector.py      Inspección didáctica de ChromaDB y embeddings
 ├── comparar_busquedas.py            Comparativa búsqueda literal vs. semántica
 ├── comparar_modelos.py              Comparativa de modelos locales en Ollama
@@ -77,9 +84,13 @@ unibot-rag-dw/
     ├── fragmentar.py                Paso 2: chunking seguro con corte de líneas largas
     ├── vectorizar.py                Paso 3: embeddings en Ollama (embeddinggemma)
     ├── base_vectorial.py            Paso 4: cliente ChromaDB singleton
-    ├── consultas_dw.py              Consultor OLAP parametrizado y guardia SQL de solo lectura
+    ├── consultas_dw.py              Consultor analítico parametrizado y disparador de gráficas
+    ├── graficas.py                  Generador de gráficas PNG en memoria (Matplotlib Agg)
+    ├── calculadora.py               Simulador exacto de matrícula, becas, 10% electoral y 3 cuotas
+    ├── memoria.py                   Memoria corta multi-turno por usuario con TTL
+    ├── bitacora.py                  Registro anónimo de métricas de uso (/metricas)
     ├── seguridad.py                 Sanitización, magic bytes, zip-bomb guard, rate limit, SQL guard
-    └── responder.py                 Paso 5: orquestador híbrido (DW + ChromaDB + adjuntos OCR)
+    └── responder.py                 Paso 5: orquestador híbrido (BD + ChromaDB + Calculadora + Memoria)
 ```
 
 ---
