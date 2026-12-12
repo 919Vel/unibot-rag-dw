@@ -1,11 +1,7 @@
-"""Paso 0. Conectarse a Google Drive y traer los documentos.
+"""Paso 0. Conectarse opcionalmente a Google Drive y validar documentos descargados.
 
-El proyecto lee una carpeta de Drive y deja una copia en documentos/. Cuando
-alguien cambia un documento en Drive, basta con correr de nuevo indexar.py.
-
-La carpeta debe estar compartida como "Cualquier persona con el enlace": por eso
-no hay que iniciar sesión ni crear llaves. El enlace está en config.py
-(CARPETA_DRIVE) y se puede cambiar en el archivo .env.
+Si CARPETA_DRIVE está vacío en .env/config.py, se usan directamente los
+documentos locales de documentos/ (ideal para el corpus universitario local).
 
 Prueba:  python -m rag.drive
 """
@@ -15,20 +11,23 @@ from pathlib import Path
 
 import gdown
 
-from config import CARPETA_DOCUMENTOS, CARPETA_DRIVE
+from config import CARPETA_DOCUMENTOS, CARPETA_DRIVE, MAX_ARCHIVO_INDEX_MB
+from rag.seguridad import obtener_logger, validar_archivo
 
-TIPOS = (".pdf", ".docx")                     # los archivos que el proyecto sabe leer
-CARPETA_ANTERIORES = "documentos_anteriores"  # aquí queda lo que ya no está en Drive
+logger = obtener_logger("drive")
+
+TIPOS = (".pdf", ".docx", ".png", ".jpg", ".jpeg")
+CARPETA_ANTERIORES = "documentos_anteriores"
 
 
-def descargar(carpeta_temporal):
-    """Baja la carpeta de Drive y devuelve la lista de Word y PDF que traía."""
+def descargar(carpeta_temporal: str) -> list[Path]:
+    """Baja la carpeta de Drive y devuelve los archivos admitidos."""
     gdown.download_folder(url=CARPETA_DRIVE, output=carpeta_temporal, quiet=True)
     return sorted(r for r in Path(carpeta_temporal).rglob("*") if r.suffix.lower() in TIPOS)
 
 
-def apartar_sobrantes(destino, nombres_en_drive):
-    """Mueve a otra carpeta lo que está en documentos/ pero ya no está en Drive."""
+def apartar_sobrantes(destino: Path, nombres_en_drive: set[str]) -> None:
+    """Mueve a documentos_anteriores/ lo que ya no está en Drive."""
     for archivo in destino.iterdir():
         if archivo.suffix.lower() in TIPOS and archivo.name not in nombres_en_drive:
             Path(CARPETA_ANTERIORES).mkdir(exist_ok=True)
@@ -36,28 +35,38 @@ def apartar_sobrantes(destino, nombres_en_drive):
             print(f"  {archivo.name} no está en Drive: se movió a {CARPETA_ANTERIORES}/")
 
 
-def sincronizar():
-    """Deja en documentos/ los mismos Word y PDF que hay en la carpeta de Drive."""
-    if not CARPETA_DRIVE:                      # sin enlace: se usa lo que ya está en la carpeta
-        print("0. Drive:      sin enlace configurado, se usan los archivos de documentos/")
-        return
+def sincronizar() -> None:
+    """Sincroniza documentos/ desde Drive si CARPETA_DRIVE está configurado."""
     destino = Path(CARPETA_DOCUMENTOS)
     destino.mkdir(exist_ok=True)
+    if not CARPETA_DRIVE:
+        print("0. Drive:      modo local activo, se usan los archivos de documentos/")
+        return
+
     print("0. Drive:      conectando... (puede tardar medio minuto)", flush=True)
     with tempfile.TemporaryDirectory() as temporal:
         try:
             archivos = descargar(temporal)
-        except Exception as error:             # sin internet, carpeta privada o enlace mal escrito
-            print("0. Drive:      no se pudo conectar, se usan los archivos de documentos/")
-            print(f"               Motivo: {str(error)[:160]}")
+        except Exception as error:
+            logger.warning("No se pudo sincronizar Drive: %s", str(error)[:160])
+            print("0. Drive:      no se pudo conectar, se usan los archivos locales de documentos/")
             return
         if not archivos:
-            print("0. Drive:      la carpeta no tiene Word ni PDF, se usan los de documentos/")
+            print("0. Drive:      la carpeta no tiene archivos compatibles, se usan los de documentos/")
             return
-        apartar_sobrantes(destino, {a.name for a in archivos})
+
+        validos = []
         for archivo in archivos:
+            try:
+                validar_archivo(archivo, archivo.name, max_mb=MAX_ARCHIVO_INDEX_MB)
+                validos.append(archivo)
+            except ValueError as err:
+                logger.warning("Archivo de Drive rechazado (%s): %s", archivo.name, err)
+
+        apartar_sobrantes(destino, {a.name for a in validos})
+        for archivo in validos:
             shutil.copy(archivo, destino / archivo.name)
-    print(f"0. Drive:      {len(archivos)} documentos copiados en documentos/")
+    print(f"0. Drive:      {len(validos)} documentos validados y copiados en documentos/")
 
 
 if __name__ == "__main__":

@@ -1,13 +1,8 @@
-"""La misma pregunta, con los mismos documentos, contestada por cada modelo.
+"""Comparar modelos locales de Ollama ante la misma consulta universitaria híbrida.
 
+Uso:
     python comparar_modelos.py
-    python comparar_modelos.py "Compré $85.000, ¿cuántos puntos gané?"
-
-La búsqueda en la base vectorial es igual para todos: lo único que cambia es el
-modelo que redacta. Compara los modelos de MODELOS_PARA_COMPARAR (config.py) que
-estén descargados. Antes hay que haber corrido  python indexar.py
 """
-import sys
 import time
 
 import ollama
@@ -15,19 +10,21 @@ import ollama
 from config import MODELOS_PARA_COMPARAR
 from rag.responder import responder
 
-PREGUNTA = "Vivo en Pasto y voy a pedir un domicilio de $130.000. ¿Cuánto pago de envío?"
+PREGUNTA = (
+    "¿Cuánto cuesta el semestre de Ingeniería de Datos en Cali y hasta qué fecha "
+    "hay plazo de matrícula ordinaria en 2027-1 según la Resolución 042?"
+)
 
-pregunta = sys.argv[1] if len(sys.argv) > 1 else PREGUNTA
-descargados = [m.model for m in ollama.list().models]
-modelos = [m for m in MODELOS_PARA_COMPARAR if m in descargados]
-if not modelos:
-    raise SystemExit("No hay modelos para comparar. Descargue uno:  ollama pull gemma3:4b")
+descargados = {m.model for m in ollama.list().models}
+disponibles = [m for m in MODELOS_PARA_COMPARAR if m in descargados]
+if not disponibles:
+    raise SystemExit("No hay modelos de MODELOS_PARA_COMPARAR descargados en Ollama.")
 
-print(f"\nPregunta: {pregunta}")
-for modelo in modelos:
-    ollama.generate(model=modelo)                   # lo carga en memoria; ese tiempo no se cuenta
+print(f"\nPregunta: {PREGUNTA}\n")
+for modelo in disponibles:
     inicio = time.time()
-    respuesta, _ = responder(pregunta, modelo)
-    print(f"\n--- {modelo}  ({time.time() - inicio:.1f} segundos)")
+    respuesta, fuentes = responder(PREGUNTA, modelo=modelo)
+    segundos = time.time() - inicio
+    print(f"=== {modelo} ({segundos:.1f} s) ===")
     print(respuesta)
-    ollama.generate(model=modelo, keep_alive=0)     # libera la memoria antes del siguiente
+    print(f"Fuentes: {', '.join(fuentes)}\n")

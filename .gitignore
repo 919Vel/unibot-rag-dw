@@ -7,9 +7,10 @@ __pycache__/
 .env.*
 !.env.example
 
-# Registros locales
+# Registros locales y PostgreSQL local opcional
 logs/
 *.log
+.pgdata/
 
 # La base vectorial se genera con  python indexar.py
 base_vectorial/

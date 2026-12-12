@@ -1,49 +1,59 @@
-"""Configuración del asistente: carpetas, modelos y token.
+"""Configuración central de UniBot: rutas, modelos, Data Warehouse y límites de seguridad.
 
-Los valores secretos (el token de Telegram) se leen del archivo .env, que NO se
-sube a GitHub. Copie .env.example con el nombre .env y complételo.
+Los valores secretos (token de Telegram y credenciales de PostgreSQL) se leen
+del archivo .env, que NO se sube a GitHub. Copie .env.example como .env.
 """
 import os
 import sys
 
 from dotenv import load_dotenv
 
-# En la ventana de Git Bash, Python escribe con otra codificación (las tildes salen
-# dañadas) y demora en mostrar los mensajes. Estas líneas corrigen las dos cosas.
+# Garantiza salida UTF-8 y sin retraso de búfer en consolas no interactivas (ej. Git Bash)
 for flujo in (sys.stdin, sys.stdout, sys.stderr):
     if flujo is not None and not flujo.isatty():
         flujo.reconfigure(encoding="utf-8", line_buffering=True)
 
-load_dotenv()  # lee el archivo .env (si existe) y carga sus variables
+load_dotenv()
 
-# De dónde salen los documentos: una carpeta de Google Drive compartida como
-# "Cualquier persona con el enlace". Para usar la suya, cambie este enlace.
-CARPETA_DRIVE = os.getenv(
-    "CARPETA_DRIVE",
-    "https://drive.google.com/drive/folders/1hPsVeoEksGDCkAozOPLGIkCxSXUZOm80")
+# Fuente de documentos (opcional: vacío = solo documentos locales en documentos/)
+CARPETA_DRIVE = os.getenv("CARPETA_DRIVE", "")
 
-# Dónde quedan los documentos en el computador y dónde se guarda la base vectorial
-CARPETA_DOCUMENTOS = "documentos"
-PIE_DE_PAGINA = "Documento público para clientes"   # texto que se repite en cada hoja del PDF
+# Carpetas locales y parámetros de limpieza documental
+CARPETA_DOCUMENTOS = os.getenv("CARPETA_DOCUMENTOS", "documentos")
+PIE_DE_PAGINA = os.getenv(
+    "PIE_DE_PAGINA",
+    "Universidad Multicampus - Documento institucional público",
+)
 CARPETA_BASE = os.getenv("CARPETA_BASE", "base_vectorial")
-COLECCION = "superfresco"  # en ChromaDB, una colección es como una tabla
+COLECCION = os.getenv("COLECCION", "unibot_universidad")
 
-# Modelos de Ollama (se descargan una vez con  ollama pull <modelo>)
+# Modelos de Ollama (descargar una vez con: ollama pull <modelo>)
 MODELO_EMBEDDINGS = os.getenv("MODELO_EMBEDDINGS", "embeddinggemma")
-
-# El modelo que redacta. Se elige según la memoria RAM del computador y se cambia
-# en el archivo .env:
-#   8 GB o menos    llama3.2:3b   (descarga de 2 GB)
-#   de 9 a 15 GB    gemma3:4b     (3,4 GB; es el que se usa en clase)
-#   16 o 24 GB      gemma4:12b    (8 GB)
-#   32 GB o más     gemma4:26b    (18 GB)
 MODELO_LLM = os.getenv("MODELO_LLM", "gemma3:4b")
 MODELOS_PARA_COMPARAR = ["llama3.2:3b", "gemma3:4b", "gemma4:12b", "gemma4:26b"]
 
 # Parámetros del RAG
-TAMANO_FRAGMENTO = 600       # caracteres máximos por fragmento
-FRAGMENTOS_A_RECUPERAR = 4   # cuántos fragmentos se le pasan al modelo
-DISTANCIA_MAXIMA = 0.62      # si el fragmento más cercano está más lejos, no hay respuesta
+TAMANO_FRAGMENTO = int(os.getenv("TAMANO_FRAGMENTO", "650"))
+FRAGMENTOS_A_RECUPERAR = int(os.getenv("FRAGMENTOS_A_RECUPERAR", "4"))
+DISTANCIA_MAXIMA = float(os.getenv("DISTANCIA_MAXIMA", "0.65"))
+
+# Data Warehouse PostgreSQL (esquema estrella dw)
+# DATABASE_URL debe usar el rol de solo lectura (unibot_lector) en ejecución normal.
+DATABASE_URL = os.getenv("DATABASE_URL")
+# DATABASE_URL_ADMIN solo se usa en cargar_dw.py para crear tablas y datos semilla.
+DATABASE_URL_ADMIN = os.getenv("DATABASE_URL_ADMIN") or DATABASE_URL
 
 # Canal de Telegram
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
+
+# Límites de seguridad y protección contra abuso / DoS
+MAX_PREGUNTA_CHARS = int(os.getenv("MAX_PREGUNTA_CHARS", "500"))
+MAX_ARCHIVO_CHAT_MB = float(os.getenv("MAX_ARCHIVO_CHAT_MB", "5"))
+MAX_ARCHIVO_INDEX_MB = float(os.getenv("MAX_ARCHIVO_INDEX_MB", "15"))
+MAX_PAGINAS_OCR_CHAT = int(os.getenv("MAX_PAGINAS_OCR_CHAT", "3"))
+MAX_PAGINAS_OCR_INDEX = int(os.getenv("MAX_PAGINAS_OCR_INDEX", "25"))
+RATE_LIMIT_MENSAJES = int(os.getenv("RATE_LIMIT_MENSAJES", "6"))
+RATE_LIMIT_VENTANA_SEG = int(os.getenv("RATE_LIMIT_VENTANA_SEG", "60"))
+MAX_CONCURRENCIA_LLM = int(os.getenv("MAX_CONCURRENCIA_LLM", "2"))
+SQL_TIMEOUT_MS = int(os.getenv("SQL_TIMEOUT_MS", "3000"))
+SQL_MAX_FILAS = int(os.getenv("SQL_MAX_FILAS", "25"))

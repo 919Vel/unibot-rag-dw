@@ -1,7 +1,8 @@
-"""Ver lo que quedó guardado en la base vectorial.
+"""Inspeccionar los fragmentos guardados en la base vectorial (ChromaDB).
 
-Prueba:  python ver_base.py             (todas las filas, una por renglón)
-         python ver_base.py frag-0016   (una fila completa)
+Uso:
+    python ver_base.py            # lista resumida de todos los fragmentos
+    python ver_base.py frag-0005  # detalle completo de un fragmento
 """
 import sys
 
@@ -9,32 +10,25 @@ from rag.base_vectorial import abrir_coleccion
 
 coleccion = abrir_coleccion()
 
-if coleccion.count() == 0:
-    sys.exit("La base está vacía. Corra primero:  python indexar.py")
-
 if len(sys.argv) == 1:
-    # Sin número: se listan todas las filas (como un SELECT * FROM superfresco)
     filas = coleccion.get(include=["documents", "metadatas", "embeddings"])
-    todas = zip(filas["ids"], filas["metadatas"], filas["documents"], filas["embeddings"])
-
-    print(f"\n{'id':<11}{'documento':<18}{'texto':<35}vector")
-    print("-" * 95)
-    for id_, meta, texto, vector in sorted(todas, key=lambda fila: fila[0]):
-        documento = meta["documento"][:16]
-        inicio = texto.split("\n", 1)[1].replace("\n", " ")[:30] + "..."   # sin la etiqueta
-        numeros = ", ".join(f"{n:.4f}" for n in vector[:3])               # 3 de los 768
-        print(f"{id_:<11}{documento:<18}{inicio:<35}[{numeros}, ...]")
-    print(f"\n{coleccion.count()} filas. Para ver una completa:  python ver_base.py frag-0016")
+    print(f"\n{len(filas['ids'])} fragmentos en la colección '{coleccion.name}':\n")
+    print(f"{'id':10s} {'metodo':14s} {'documento':26s} {'texto':32s} vector")
+    print("-" * 112)
+    for id_, doc, meta, vec in zip(
+        filas["ids"], filas["documents"], filas["metadatas"], filas["embeddings"]
+    ):
+        inicio_doc = doc.split("\n", 1)[-1].replace("\n", " ")[:29] + "..."
+        inicio_vec = "[" + ", ".join(f"{x:.4f}" for x in vec[:3]) + ", ...]"
+        metodo = meta.get("metodo", "digital")
+        print(f"{id_:10s} {metodo:14s} {meta['documento'][:24]:26s} {inicio_doc:32s} {inicio_vec}")
+    print("\nPara ver una fila completa:  python ver_base.py frag-0000\n")
 else:
-    # Con número: se muestran las cuatro cosas que guarda esa fila
-    fila = coleccion.get(ids=[sys.argv[1]], include=["documents", "metadatas", "embeddings"])
+    id_ = sys.argv[1]
+    fila = coleccion.get(ids=[id_], include=["documents", "metadatas", "embeddings"])
     if not fila["ids"]:
-        sys.exit(f"No existe {sys.argv[1]}. Van de frag-0000 a frag-{coleccion.count() - 1:04d}.")
-    vector = fila["embeddings"][0]
-    meta = fila["metadatas"][0]
-
-    print(f"\nid\n  {fila['ids'][0]}")
-    print(f"\ntexto\n{fila['documents'][0]}")
-    print(f"\nmetadatos\n  documento: {meta['documento']}\n  ubicacion: {meta['ubicacion']}")
-    print(f"\nvector ({len(vector)} números; se muestran los primeros cinco)")
-    print("  " + ", ".join(f"{n:.4f}" for n in vector[:5]) + ", ...")
+        raise SystemExit(f"No existe '{id_}'.")
+    print(f"\nid:        {id_}")
+    print(f"metadatos: {fila['metadatas'][0]}")
+    print(f"vector:    {len(fila['embeddings'][0])} dimensiones")
+    print(f"\ntexto:\n{fila['documents'][0]}\n")

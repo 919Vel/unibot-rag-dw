@@ -1,20 +1,21 @@
-"""Conversar con el asistente en la consola, sin Telegram.
+"""Conversar con UniBot en la consola (Data Warehouse + RAG + Escaneados).
 
+Uso:
     python preguntar.py
-Sirve para probar el RAG antes de conectarlo a un canal de chat.
 """
-import time
-
 from rag.responder import responder
 
-print("Asistente SuperFresco en consola. Escriba 'salir' para terminar.\n")
+print("UniBot — Asistente Universitario en consola. Escriba 'salir' para terminar.\n")
+
 while True:
-    pregunta = input("Usted: ").strip()
-    if not pregunta:
-        continue
-    if pregunta.lower() == "salir":
+    try:
+        pregunta = input("Estudiante: ").strip()
+    except (EOFError, KeyboardInterrupt):
         break
-    inicio = time.time()
+    if not pregunta or pregunta.lower() in {"salir", "exit", "chao"}:
+        break
     respuesta, fuentes = responder(pregunta)
-    print(f"\nFresi: {respuesta}")
-    print(f"  ({time.time() - inicio:.1f} s · fuentes: {'; '.join(fuentes) or 'ninguna'})\n")
+    print(f"\nUniBot: {respuesta}")
+    if fuentes:
+        print("Fuentes:", " | ".join(fuentes))
+    print()
