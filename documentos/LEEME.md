@@ -1,27 +1,23 @@
-# Carpeta de documentos
+# Carpeta de documentos (`documentos/`)
 
-Los documentos no se guardan en este repositorio: viven en Google Drive y el
-proyecto se conecta a esa carpeta para traerlos. Aquí queda la copia que lee.
+Aquí se almacenan los documentos institucionales universitarios que indexa `indexar.py` en la base vectorial (`base_vectorial/`).
 
-Para traerlos, desde la carpeta del proyecto:
+## Tipos de archivos soportados
 
-    python -m rag.drive
+- **Documentos Word (`.docx`):** reglamentos, guías de homologación y manuales con títulos estructurados (`Título 1`, `Título 2`) y tablas.
+- **Documentos PDF digitales (`.pdf`):** estatutos, resoluciones y guías financieras con texto seleccionable.
+- **Documentos escaneados e imágenes (`.pdf` escaneado, `.png`, `.jpg`):** *(en implementación en la Fase 2)* actas, resoluciones firmadas y afiches de convocatorias procesados mediante OCR / visión multimodal antes de fragmentar y vectorizar.
 
-`python indexar.py` también lo hace, antes de cargar la base vectorial. Cuando
-cambie un documento en Drive, basta con correr de nuevo `python indexar.py`.
+## Sincronización o carga local
 
-## Usar su propia carpeta de Drive
+- **Desde Google Drive:** configure `CARPETA_DRIVE` en `.env` o `config.py` con una carpeta compartida como *"Cualquier persona con el enlace"* y ejecute:
+  ```bash
+  python -m rag.drive
+  ```
+- **En local (sin Drive):** deje `CARPETA_DRIVE=""` en `.env` o coloque los archivos directamente en esta carpeta y ejecute `python indexar.py`.
 
-1. Cree una carpeta en su Drive y suba sus archivos Word o PDF.
-2. Pulse **Compartir** y, en "Acceso general", elija **Cualquier persona con el
-   enlace**.
-3. Copie el enlace y péguelo en `config.py`, en la línea `CARPETA_DRIVE`.
-4. Corra `python indexar.py`.
+Los archivos que se retiren de Drive se mueven automáticamente a `documentos_anteriores/` para evitar pérdida accidental.
 
-Los archivos que estén aquí y no estén en la carpeta de Drive se mueven a
-`documentos_anteriores/`; no se borran.
+## Privacidad y seguridad documental
 
-## Si no hay conexión
-
-El proyecto usa los archivos que ya estén en esta carpeta. También se pueden
-copiar a mano.
+> **Importante:** Indexe únicamente documentos institucionales públicos o datos sintéticos de demostración para el curso. **Nunca** suba ni indexe listados reales con cédulas, datos personales de estudiantes, contraseñas o documentos confidenciales.
