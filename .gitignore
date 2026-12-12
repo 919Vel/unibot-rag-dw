@@ -1,0 +1,20 @@
+# Entorno virtual y cachés de Python
+.venv/
+__pycache__/
+
+# Secretos: el token de Telegram y credenciales de BD NUNCA se suben a GitHub
+.env
+.env.*
+!.env.example
+
+# Registros locales
+logs/
+*.log
+
+# La base vectorial se genera con  python indexar.py
+base_vectorial/
+
+# Los documentos viven en Drive; en Git solo queda la instrucción
+documentos/*
+!documentos/LEEME.md
+documentos_anteriores/
