@@ -3,12 +3,12 @@ import io
 from pathlib import Path
 
 import numpy as np
-import ollama
 from PIL import Image
 import pypdfium2 as pdfium
 from rapidocr_onnxruntime import RapidOCR
 
-from config import OCR_MODO
+from config import MODELO_LLM, OCR_MODO
+from rag.proveedor_ia import transcribir_imagen_ia
 from rag.seguridad import obtener_logger
 
 logger = obtener_logger("ocr")
@@ -70,8 +70,13 @@ def _agrupar_cajas_en_lineas(resultados, tolerancia_y: float = 16.0) -> str:
     return "\n".join(lineas_texto)
 
 
-def analizar_imagen_con_vision(img_bytes: bytes, pregunta_usuario: str = "") -> str:
-    """Usa el modelo multimodal local en Ollama (ej. gemma3:4b) como lector visual."""
+def analizar_imagen_con_vision(
+    img_bytes: bytes,
+    pregunta_usuario: str = "",
+    proveedor: str = "ollama",
+    modelo: str = MODELO_VISION,
+) -> str:
+    """Usa Ollama Vision (gemma3:4b) o Gemini Vision para transcribir imágenes/escaneados."""
     instruccion = (
         "Transcribe con exactitud todo el texto visible, fechas, códigos, cifras en pesos "
         "y tablas de esta imagen en español. No inventes datos que no aparezcan en la imagen."
@@ -79,19 +84,14 @@ def analizar_imagen_con_vision(img_bytes: bytes, pregunta_usuario: str = "") -> 
     if pregunta_usuario:
         instruccion += f"\nEnfócate especialmente en lo relevante para: {pregunta_usuario}"
     try:
-        salida = ollama.chat(
-            model=MODELO_VISION,
-            messages=[{
-                "role": "user",
-                "content": instruccion,
-                "images": [img_bytes],
-            }],
-            options={"temperature": 0, "seed": 42, "num_predict": 2048},
-            think=False,
+        return transcribir_imagen_ia(
+            img_bytes,
+            instruccion,
+            proveedor=proveedor,
+            modelo=modelo,
         )
-        return (salida.message.content or "").strip()
     except Exception as error:
-        logger.warning("Lectura con gemma3:4b no disponible (%s).", error)
+        logger.warning("Lectura visual (%s/%s) no disponible (%s).", proveedor, modelo, error)
         return ""
 
 
@@ -100,14 +100,25 @@ def leer_imagen(
     usar_vision_fallback: bool = True,
     pregunta_usuario: str = "",
 ) -> tuple[str, str]:
-    """Devuelve la transcripción y su motor, con Gemma como opción principal."""
+    """Devuelve la transcripción y su motor (gemma3 local, gemini nube o RapidOCR)."""
     img, bytes_norm = _preparar_imagen(img_bytes)
     if OCR_MODO == "gemma3" and usar_vision_fallback:
-        texto = analizar_imagen_con_vision(bytes_norm, pregunta_usuario)
+        texto = analizar_imagen_con_vision(
+            bytes_norm, pregunta_usuario, proveedor="ollama", modelo=MODELO_VISION
+        )
         if sum(c.isalnum() for c in texto) >= 25:
             logger.info("Lectura de imagen completada con %s.", MODELO_VISION)
             return texto, MODELO_VISION
         logger.warning("Transcripción con %s insuficiente; aplicando RapidOCR.", MODELO_VISION)
+    elif OCR_MODO == "gemini" and usar_vision_fallback:
+        modelo_gem = MODELO_LLM if "gemini" in MODELO_LLM.lower() else "gemini-2.5-flash"
+        texto = analizar_imagen_con_vision(
+            bytes_norm, pregunta_usuario, proveedor="gemini", modelo=modelo_gem
+        )
+        if sum(c.isalnum() for c in texto) >= 25:
+            logger.info("Lectura de imagen completada con %s.", modelo_gem)
+            return texto, modelo_gem
+        logger.warning("Transcripción con %s insuficiente; aplicando RapidOCR.", modelo_gem)
 
     resultados, _ = _obtener_motor_ocr()(np.array(img))
     return _agrupar_cajas_en_lineas(resultados or []), "RapidOCR"

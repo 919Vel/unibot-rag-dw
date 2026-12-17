@@ -152,6 +152,21 @@ Para limpiar la demostración, el primer comando indica cuántas filas están ma
 - En la evaluación, la tarifa de Ingeniería de Sistemas se respondió con la cifra correcta y una cita del catálogo SQL. La respuesta sobre el descuento electoral identificó el porcentaje, pero confundió el beneficio con el que se acumula.
 - El código de persona es un seudónimo estable. El texto libre puede incluir datos que el participante escriba, por lo que el saludo pide evitar información personal.
 
+## Despliegue en VPS (Vultr) y PostgreSQL en la nube (Supabase / Neon)
+
+El mismo repositorio funciona tanto en local (Ollama por defecto) como desplegado 24/7 en un VPS liviano (2 vCPU, 4 GB RAM) cambiando únicamente las variables de `.env` (ver ejemplos completos en [.env.example](.env.example)):
+
+1. **Base de datos en Supabase o Neon:** pegue la URI de conexión en `DATABASE_URL` y `DATABASE_URL_ADMIN` (en Supabase use el **Session Pooler** con `?sslmode=require`) y ejecute una vez `python cargar_dw.py`.
+2. **Elegir perfil de IA en `.env`:**
+   - **Opción 1 (Todo Gemini API — Free Tier, 0 MB de modelos en el VPS):** `PROVEEDOR_EMBEDDINGS=gemini`, `MODELO_EMBEDDINGS=gemini-embedding-001`, `PROVEEDOR_LLM=gemini`, `MODELO_LLM=gemini-2.5-flash`, `OCR_MODO=gemini`, `CARPETA_BASE=base_vectorial_gemini` y `GEMINI_API_KEY=...`.
+   - **Opción 2 (Híbrida — Embeddings Ollama local + LLM Groq Free):** `PROVEEDOR_EMBEDDINGS=ollama`, `MODELO_EMBEDDINGS=embeddinggemma` (~621 MB RAM en el VPS), `PROVEEDOR_LLM=groq`, `MODELO_LLM=llama-3.3-70b-versatile`, `OCR_MODO=rapidocr` y `GROQ_API_KEY=...`.
+3. **Indexar y activar como servicio permanente (`systemd`):**
+   ```bash
+   python indexar.py
+   sudo cp deploy/unibot.service /etc/systemd/system/unibot.service
+   sudo systemctl daemon-reload && sudo systemctl enable --now unibot
+   ```
+
 ## Enlaces de entrega
 
 - **Google Drive público** · [Carpeta de documentos en Google Drive](https://drive.google.com/drive/folders/1ZrPmNdZGaqUeZYVif5ASu_XrC4lEckfK?usp=sharing) (los 9 archivos configurados también en `CARPETA_DRIVE` dentro de [config.py](config.py)).

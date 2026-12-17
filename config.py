@@ -27,11 +27,19 @@ PIE_DE_PAGINA = os.getenv(
 CARPETA_BASE = os.getenv("CARPETA_BASE", "base_vectorial")
 COLECCION = os.getenv("COLECCION", "unibot_universidad")
 
-# Modelos de Ollama (descargar una vez con: ollama pull <modelo>)
+# Modelos y proveedores de IA (por defecto: Ollama local; en VPS: gemini o groq)
+PROVEEDOR_EMBEDDINGS = os.getenv("PROVEEDOR_EMBEDDINGS", "ollama").strip().lower()
+PROVEEDOR_LLM = os.getenv("PROVEEDOR_LLM", "ollama").strip().lower()
 MODELO_EMBEDDINGS = os.getenv("MODELO_EMBEDDINGS", "embeddinggemma")
+DIMENSIONES_EMBEDDINGS = int(os.getenv("DIMENSIONES_EMBEDDINGS", "768"))
 MODELO_LLM = os.getenv("MODELO_LLM", "gemma3:4b")
-OCR_MODO = os.getenv("OCR_MODO", "gemma3")
+OCR_MODO = os.getenv("OCR_MODO", "gemma3").strip().lower()
 MODELOS_PARA_COMPARAR = ["llama3.2:3b", "gemma3:4b", "gemma4:12b", "gemma4:26b"]
+
+# Claves API opcionales para despliegue en VPS (nunca se suben a GitHub)
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 
 # Parámetros del RAG
 TAMANO_FRAGMENTO = int(os.getenv("TAMANO_FRAGMENTO", "1000"))

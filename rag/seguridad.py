@@ -61,6 +61,7 @@ _INYECCION_PROMPT_RE = re.compile(
 )
 
 _CREDENCIAL_URL_RE = re.compile(r"(postgresql(?:\+\w+)?://[^:\s/]+:)([^@\s]+)(@)")
+_API_KEY_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z_-]{20,})\b")
 
 _MAGIC_BYTES = {
     ".pdf": b"%PDF-",
@@ -91,8 +92,9 @@ class _FiltroRedaccion(logging.Filter):
 
 
 def redactar_secretos(texto: str) -> str:
-    """Reemplaza contraseñas en URLs de conexión por ***."""
-    return _CREDENCIAL_URL_RE.sub(r"\1***\3", str(texto))
+    """Reemplaza contraseñas en URLs de conexión y claves API (Gemini/Groq) por ***."""
+    sin_url = _CREDENCIAL_URL_RE.sub(r"\1***\3", str(texto))
+    return _API_KEY_RE.sub("***API_KEY***", sin_url)
 
 
 def obtener_logger(nombre: str = "unibot") -> logging.Logger:

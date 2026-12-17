@@ -4,14 +4,13 @@ import re
 import sys
 import time
 
-import ollama
-
-from config import DISTANCIA_MAXIMA, MODELO_LLM
+from config import DISTANCIA_MAXIMA, MODELO_LLM, PROVEEDOR_LLM
 from rag.base_vectorial import buscar
 from rag.bitacora import registrar_consulta
 from rag.calculadora import calcular_simulacion_matricula
 from rag.consultas_dw import FUENTE_AMIGABLE_BD, consultar_dw_detallado, formato_cop, sin_tildes
 from rag.memoria import MEMORIA
+from rag.proveedor_ia import generar_respuesta_json
 from rag.seguridad import (
     detectar_intento_inyeccion_prompt,
     detectar_otra_universidad,
@@ -168,18 +167,14 @@ def responder_completo(
     pregunta_modelo = f"Pregunta: {consulta}"
     if referencias:
         pregunta_modelo += "\nIncluye como fuente el documento numerado que se solicita en la pregunta."
-    salida = ollama.chat(
-        model=modelo,
-        messages=[
-            {"role": "system", "content": INSTRUCCIONES},
-            {"role": "user", "content": f"{contexto}\n\n{pregunta_modelo}"},
-        ],
-        format=FORMATO_RESPUESTA,
-        options={"temperature": 0, "seed": 42, "num_predict": 400},
-        think=False,
-    )
     try:
-        respuesta_modelo = json.loads(salida.message.content or "{}")
+        contenido_json = generar_respuesta_json(
+            INSTRUCCIONES,
+            f"{contexto}\n\n{pregunta_modelo}",
+            FORMATO_RESPUESTA,
+            modelo=modelo,
+        )
+        respuesta_modelo = json.loads(contenido_json or "{}")
         respuesta = respuesta_modelo["respuesta"].strip()
         fuentes = respuesta_modelo["fuentes"]
         if not isinstance(fuentes, list):
@@ -189,8 +184,13 @@ def responder_completo(
             for i in dict.fromkeys(fuentes)
             if type(i) is int and 1 <= i <= len(evidencias)
         ]
-    except (ValueError, TypeError, KeyError, AttributeError):
-        logger.warning("Ollama devolvió una respuesta sin el formato de citas esperado.")
+    except Exception as error:
+        logger.warning(
+            "Error o formato inválido del proveedor LLM (%s/%s): %s",
+            PROVEEDOR_LLM,
+            modelo,
+            type(error).__name__,
+        )
         return resultado(SIN_INFORMACION)
     if not respuesta or not citas or (
         documentos_explicitos and documentos_explicitos.isdisjoint(nombre for nombre, _ in citas)

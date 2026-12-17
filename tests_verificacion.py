@@ -253,11 +253,43 @@ def test_5_controles_seguridad() -> None:
     with (
         patch("rag.responder.buscar", side_effect=AssertionError("Se usó ChromaDB")),
         patch("rag.responder.consultar_dw_detallado", side_effect=AssertionError("Se usó PostgreSQL")),
-        patch("rag.responder.ollama.chat", side_effect=AssertionError("Se usó Ollama")),
+        patch("rag.responder.generar_respuesta_json", side_effect=AssertionError("Se usó LLM")),
     ):
         rechazo = responder_completo("¿Cuánto vale la matrícula en Unicauca?", canal="evaluacion")
         assert not rechazo["respondida"] and rechazo["documento_citado"] is None
         assert rechazo["distancia"] is None and "otra universidad" in rechazo["respuesta"]
+
+    from rag.seguridad import redactar_secretos
+    assert "***API_KEY***" in redactar_secretos("Error con clave AIzaSyD1234567890abcdefghijk")
+    assert "***API_KEY***" in redactar_secretos("Error con clave gsk_1234567890abcdefghijklmnop")
+
+    from rag import proveedor_ia
+    resp_groq_mock = SimpleNamespace(
+        raise_for_status=lambda: None,
+        json=lambda: {"choices": [{"message": {"content": '{"respuesta": "ok", "fuentes": [1]}'}}]},
+    )
+    with (
+        patch.object(proveedor_ia, "GROQ_API_KEY", "gsk_test_key_1234567890abcdef"),
+        patch.object(proveedor_ia.requests, "post", return_value=resp_groq_mock) as mock_post,
+    ):
+        salida_groq = proveedor_ia.generar_respuesta_json(
+            "inst", "preg", {"type": "object"}, modelo="llama-3.3-70b-versatile", proveedor="groq"
+        )
+        assert '"respuesta": "ok"' in salida_groq and mock_post.called
+
+    cliente_gem_mock = SimpleNamespace(
+        models=SimpleNamespace(
+            embed_content=lambda **kw: SimpleNamespace(embeddings=[SimpleNamespace(values=[0.1, 0.2])]),
+            generate_content=lambda **kw: SimpleNamespace(text='{"respuesta": "ok_gem", "fuentes": [1]}'),
+        )
+    )
+    with patch.object(proveedor_ia, "_obtener_cliente_gemini", return_value=cliente_gem_mock):
+        vecs = proveedor_ia.generar_embeddings(["hola"], modelo="gemini-embedding-001", proveedor="gemini")
+        assert vecs == [[0.1, 0.2]]
+        salida_gem = proveedor_ia.generar_respuesta_json(
+            "inst", "preg", {"type": "object"}, modelo="gemini-2.5-flash", proveedor="gemini"
+        )
+        assert '"respuesta": "ok_gem"' in salida_gem
 
     try:
         validar_archivo(b"<html><script>alert(1)</script></html>", "falso.pdf", max_mb=5)

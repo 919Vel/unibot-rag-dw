@@ -1,0 +1,24 @@
+# Plantilla de servicio systemd para ejecutar UniBot 24/7 en un VPS Ubuntu (ej. Vultr).
+# Instalación en el VPS:
+#   sudo cp deploy/unibot.service /etc/systemd/system/unibot.service
+#   sudo nano /etc/systemd/system/unibot.service   # ajustar User y rutas si difieren
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now unibot
+#   sudo journalctl -u unibot -f
+
+[Unit]
+Description=UniBot Telegram Assistant (Unicomfacauca Popayán)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/unibot-rag-dw
+ExecStart=/opt/unibot-rag-dw/.venv/bin/python bot_telegram.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

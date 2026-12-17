@@ -14,6 +14,7 @@ logs/
 
 # La base vectorial se genera con  python indexar.py
 base_vectorial/
+base_vectorial_*/
 
 # Los documentos viven en Drive; en Git solo queda la instrucción
 documentos/*
