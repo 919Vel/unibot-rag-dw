@@ -4,7 +4,7 @@ import re
 import sys
 import time
 
-from config import DISTANCIA_MAXIMA, MODELO_LLM, PROVEEDOR_LLM
+from config import DISTANCIA_MAXIMA, MEMORIA_ACTIVA, MODELO_LLM, PROVEEDOR_LLM
 from rag.base_vectorial import buscar
 from rag.bitacora import registrar_consulta
 from rag.calculadora import calcular_simulacion_matricula
@@ -58,6 +58,7 @@ def responder_completo(
     nombre_adjunto: str | None = None,
     session_id: str | int | None = None,
     canal: str = "consola",
+    usar_memoria: bool | None = None,
 ) -> dict:
     """Devuelve la respuesta, su cita principal, recuperación y latencia."""
     inicio = time.perf_counter()
@@ -96,9 +97,10 @@ def responder_completo(
         logger.warning("Solicitud descartada por instrucciones ajenas a la consulta.")
         return resultado(SIN_INFORMACION)
 
+    memoria_habilitada = MEMORIA_ACTIVA if usar_memoria is None else usar_memoria
     consulta = (
         MEMORIA.reescribir_consulta_con_contexto(session_id, pregunta_limpia)
-        if session_id is not None
+        if memoria_habilitada and session_id is not None
         else pregunta_limpia
     )
     referencias = re.findall(r"\b(?:resolucion|circular)\s+\d+\b", sin_tildes(pregunta_limpia))
@@ -113,7 +115,7 @@ def responder_completo(
         respuesta = "Matrícula semestral dentro del presupuesto\n" + "\n".join(
             f"• {nombre}: {formato_cop(valor)} COP" for nombre, valor in opciones
         )
-        if session_id is not None:
+        if memoria_habilitada and session_id is not None:
             MEMORIA.registrar_turno(session_id, pregunta_limpia, respuesta)
         return resultado(respuesta, cita_catalogo, catalogo["imagen_png"])
 
@@ -124,7 +126,7 @@ def responder_completo(
         else ""
     )
     if calculo and not referencias:
-        if session_id is not None:
+        if memoria_habilitada and session_id is not None:
             MEMORIA.registrar_turno(session_id, pregunta_limpia, calculo)
         return resultado(
             calculo,
@@ -196,7 +198,7 @@ def responder_completo(
         documentos_explicitos and documentos_explicitos.isdisjoint(nombre for nombre, _ in citas)
     ):
         return resultado(SIN_INFORMACION)
-    if session_id is not None:
+    if memoria_habilitada and session_id is not None:
         MEMORIA.registrar_turno(session_id, pregunta_limpia, respuesta)
     usa_catalogo = any(nombre == FUENTE_AMIGABLE_BD for nombre, _ in citas)
     return resultado(

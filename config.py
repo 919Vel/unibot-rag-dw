@@ -45,6 +45,7 @@ GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 TAMANO_FRAGMENTO = int(os.getenv("TAMANO_FRAGMENTO", "1000"))
 FRAGMENTOS_A_RECUPERAR = int(os.getenv("FRAGMENTOS_A_RECUPERAR", "4"))
 DISTANCIA_MAXIMA = float(os.getenv("DISTANCIA_MAXIMA", "0.55"))
+MEMORIA_ACTIVA = os.getenv("MEMORIA_ACTIVA", "false").strip().lower() in {"1", "true", "si", "yes"}
 
 # Data Warehouse PostgreSQL (esquema estrella dw)
 # DATABASE_URL usa unibot_lector: lectura de dw e inserción en conversaciones.

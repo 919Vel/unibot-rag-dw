@@ -102,9 +102,16 @@ def main() -> None:
         sid = caso["session_id"]
         MEMORIA.limpiar(sid)
         if "pre_pregunta" in caso:
-            responder_completo(caso["pre_pregunta"], session_id=sid, canal="evaluacion")
+            responder_completo(
+                caso["pre_pregunta"], session_id=sid, canal="evaluacion", usar_memoria=True
+            )
 
-        res = responder_completo(caso["pregunta"], session_id=sid, canal="evaluacion")
+        res = responder_completo(
+            caso["pregunta"],
+            session_id=sid,
+            canal="evaluacion",
+            usar_memoria=True if "pre_pregunta" in caso else None,
+        )
         latencias.append(res["latencia_seg"])
         norm_resp = _norm(res["respuesta"])
 

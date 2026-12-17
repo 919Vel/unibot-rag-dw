@@ -50,6 +50,11 @@ INTENCION_OFERTA = {
     "especializaciones", "maestrias", "beca", "becas", "simula", "simular",
 }
 
+PALABRAS_UBICACION = {
+    "ubicada", "ubicado", "ubicacion", "ubica", "direccion", "direcciones", "queda", "quedan",
+}
+INSTITUCION_UBICACION = {"universidad", "unicomfacauca", "sede", "sedes", "campus"}
+
 PALABRAS_VISUAL = {
     "grafica", "grafico", "imagen", "visual", "compara", "comparar", "comparativa",
     "resumen", "presupuesto", "opciones", "cuales", "que", "becas", "posgrados",
@@ -449,6 +454,22 @@ def _consultar_oferta_detallada(filtros: dict) -> tuple[str, list[dict]]:
     return "\n".join(lineas), filas
 
 
+def _consultar_sedes() -> str:
+    sql = """
+        SELECT codigo_sede, nombre_sede, ciudad, departamento, direccion
+        FROM dw.dim_sede
+        ORDER BY id_sede
+        LIMIT 10
+    """
+    filas = ejecutar_sql_seguro(sql)
+    if not filas:
+        return ""
+    lineas = ["SEDES Y UBICACIÓN DE UNICOMFACAUCA EN POPAYÁN, CAUCA:"]
+    for r in filas:
+        lineas.append(f"- {r['nombre_sede']} ({r['ciudad']}, {r['departamento']}): {r['direccion']}")
+    return "\n".join(lineas)
+
+
 def consultar_dw_detallado(pregunta: str) -> dict:
     """Consulta el catálogo/analítica en PostgreSQL y genera imagen PNG si es pertinente."""
     vacio = {
@@ -464,6 +485,11 @@ def consultar_dw_detallado(pregunta: str) -> dict:
 
     filtros = _extraer_filtros(pregunta)
     palabras = filtros["palabras"]
+    if (PALABRAS_UBICACION & palabras) and (INSTITUCION_UBICACION & palabras):
+        texto_sedes = _consultar_sedes()
+        if texto_sedes:
+            return {**vacio, "texto": texto_sedes, "fuentes": [FUENTE_AMIGABLE_BD]}
+
     if not (ANCLAS_DW & palabras or filtros["programas"]):
         return vacio
     terminos_tramite = TRAMITES_DOCUMENTALES & palabras

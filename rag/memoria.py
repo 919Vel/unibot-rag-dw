@@ -19,12 +19,12 @@ def _norm(texto: str) -> str:
 _INICIOS_SEGUIMIENTO = (
     "y ", "¿y ", "y cuanto", "y cuantos", "y cuales", "y en ", "y con ", "y si ",
     "tambien", "ademas", "cuantos cupos", "cuanto queda", "en cuotas", "y las cuotas",
-    "y los requisitos", "que requisitos", "aplica", "cual es", "donde",
+    "y los requisitos", "que requisitos",
 )
 
 _PRONOMBRES_SEGUIMIENTO = {
-    "ese", "esa", "esos", "esas", "esto", "esta", "ahi", "alli", "mismo", "misma",
-    "cuotas", "cupos", "beca", "descuento", "requisitos", "horario", "horarios",
+    "ese", "esa", "esos", "esas", "ahi", "alli", "mismo", "misma",
+    "cuotas", "cupos",
 }
 
 

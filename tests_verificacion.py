@@ -147,7 +147,11 @@ def test_3_data_warehouse_y_etiquetas() -> None:
     res_olap = consultar_dw_detallado("Resumen de matriculados por facultad")
     assert "Ingeniería y Tecnología" in res_olap["texto"]
     assert res_olap["imagen_png"] and res_olap["imagen_png"].startswith(b"\x89PNG\r\n\x1a\n")
-    print("  OK — Modelo Estrella operativo, etiquetas limpias y gráficas PNG generadas solo cuando son pertinentes.")
+    res_ubic = consultar_dw_detallado("¿Dónde está ubicada la universidad?")
+    assert "Popayán" in res_ubic["texto"] and "Calle 4 # 8-30" in res_ubic["texto"]
+    assert res_ubic["imagen_png"] is None
+
+    print("  OK — Modelo Estrella operativo, etiquetas limpias, sedes y gráficas PNG generadas solo cuando son pertinentes.")
 
 
 def test_4_memoria_calculadora_y_conversaciones() -> None:
@@ -218,6 +222,12 @@ def test_4_memoria_calculadora_y_conversaciones() -> None:
     assert (usuario, pregunta) == (usuario_prueba, pregunta_externa)
     assert guardar.call_args.kwargs["fecha_hora"] == mensaje.date
     assert not metadatos["respondida"] and metadatos["documento_citado"] is None
+
+    # Con MEMORIA_ACTIVA=false por defecto, una pregunta fuera de tema tras una consulta válida debe rechazarse
+    with patch("rag.responder.generar_respuesta_json", return_value='{"respuesta": "ok", "fuentes": [1]}'):
+        responder_completo("¿Cuánto vale el parqueadero de moto?", session_id="test_indep", canal="evaluacion")
+    fuera_tema = responder_completo("¿A cuánto está el pandebono?", session_id="test_indep", canal="evaluacion")
+    assert not fuera_tema["respondida"] and fuera_tema["documento_citado"] is None
     print("  OK — Memoria, calculadora financiera (40%/30%/30% + 10% electoral) y registro PostgreSQL verificados con rollback.")
 
 
