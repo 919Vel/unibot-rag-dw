@@ -13,7 +13,102 @@ for flujo in (sys.stdin, sys.stdout, sys.stderr):
     if flujo is not None and not flujo.isatty():
         flujo.reconfigure(encoding="utf-8", line_buffering=True)
 
-load_dotenv()
+PERFILES_IA: dict[str, dict[str, str]] = {
+    "local": {
+        "PROVEEDOR_EMBEDDINGS": "ollama",
+        "MODELO_EMBEDDINGS": "embeddinggemma",
+        "DIMENSIONES_EMBEDDINGS": "768",
+        "PROVEEDOR_LLM": "ollama",
+        "MODELO_LLM": "gemma3:4b",
+        "OCR_MODO": "gemma3",
+        "CARPETA_BASE": "base_vectorial",
+    },
+    "gemini": {
+        "PROVEEDOR_EMBEDDINGS": "gemini",
+        "MODELO_EMBEDDINGS": "gemini-embedding-2",
+        "DIMENSIONES_EMBEDDINGS": "768",
+        "PROVEEDOR_LLM": "gemini",
+        "MODELO_LLM": "gemini-3.5-flash-lite",
+        "OCR_MODO": "gemini",
+        "CARPETA_BASE": "base_vectorial_gemini",
+    },
+    "hibrido": {
+        "PROVEEDOR_EMBEDDINGS": "ollama",
+        "MODELO_EMBEDDINGS": "embeddinggemma",
+        "DIMENSIONES_EMBEDDINGS": "768",
+        "PROVEEDOR_LLM": "gemini",
+        "MODELO_LLM": "gemini-3.5-flash-lite",
+        "OCR_MODO": "rapidocr",
+        "CARPETA_BASE": "base_vectorial",
+    },
+    "groq": {
+        "PROVEEDOR_EMBEDDINGS": "ollama",
+        "MODELO_EMBEDDINGS": "embeddinggemma",
+        "DIMENSIONES_EMBEDDINGS": "768",
+        "PROVEEDOR_LLM": "groq",
+        "MODELO_LLM": "openai/gpt-oss-20b",
+        "OCR_MODO": "rapidocr",
+        "CARPETA_BASE": "base_vectorial",
+    },
+}
+_CLAVES_PERFIL = tuple(PERFILES_IA["local"])
+
+
+def _extraer_perfil_cli(argv: list[str]) -> str | None:
+    """Lee y retira `--perfil <nombre>` o `--perfil=<nombre>` de argv."""
+    restantes: list[str] = [argv[0]] if argv else []
+    elegido: str | None = None
+    i = 1
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--perfil":
+            if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+                raise SystemExit(f"Falta el nombre después de --perfil. Opciones: {', '.join(PERFILES_IA)}")
+            elegido = argv[i + 1].strip().lower()
+            i += 2
+            continue
+        if arg.startswith("--perfil="):
+            elegido = arg.split("=", 1)[1].strip().lower()
+            i += 1
+            continue
+        restantes.append(arg)
+        i += 1
+    if elegido is not None:
+        argv[:] = restantes
+    return elegido
+
+
+def resolver_config_ia(perfil_cli: str | None = None) -> tuple[str, dict[str, str]]:
+    """Resuelve el perfil activo y sus parámetros con prioridad CLI/shell > .env > defecto."""
+    perfil_shell = os.environ.get("PERFIL_IA", "").strip().lower()
+    claves_shell = {clave: os.environ[clave] for clave in _CLAVES_PERFIL if clave in os.environ}
+
+    load_dotenv()
+
+    if perfil_cli:
+        perfil = perfil_cli.strip().lower()
+        forzado = True
+    elif perfil_shell:
+        perfil = perfil_shell
+        forzado = True
+    else:
+        perfil = os.getenv("PERFIL_IA", "").strip().lower() or "local"
+        forzado = False
+
+    if perfil not in PERFILES_IA:
+        raise ValueError(
+            f"PERFIL_IA no soportado: '{perfil}'. Use uno de: {', '.join(PERFILES_IA)}."
+        )
+
+    base = PERFILES_IA[perfil]
+    valores = {
+        clave: (claves_shell.get(clave, base[clave]) if forzado else (os.getenv(clave) or base[clave]))
+        for clave in _CLAVES_PERFIL
+    }
+    return perfil, valores
+
+
+PERFIL_IA, _CFG_IA = resolver_config_ia(_extraer_perfil_cli(sys.argv))
 
 # Fuente de documentos (opcional: vacío = solo documentos locales en documentos/)
 CARPETA_DRIVE = os.getenv("CARPETA_DRIVE", "https://drive.google.com/drive/folders/1ZrPmNdZGaqUeZYVif5ASu_XrC4lEckfK?usp=sharing")
@@ -24,17 +119,27 @@ PIE_DE_PAGINA = os.getenv(
     "PIE_DE_PAGINA",
     "Unicomfacauca Popayán - Documento institucional académico de referencia",
 )
-CARPETA_BASE = os.getenv("CARPETA_BASE", "base_vectorial")
+CARPETA_BASE = _CFG_IA["CARPETA_BASE"]
 COLECCION = os.getenv("COLECCION", "unibot_universidad")
 
-# Modelos y proveedores de IA (por defecto: Ollama local; en VPS: gemini o groq)
-PROVEEDOR_EMBEDDINGS = os.getenv("PROVEEDOR_EMBEDDINGS", "ollama").strip().lower()
-PROVEEDOR_LLM = os.getenv("PROVEEDOR_LLM", "ollama").strip().lower()
-MODELO_EMBEDDINGS = os.getenv("MODELO_EMBEDDINGS", "embeddinggemma")
-DIMENSIONES_EMBEDDINGS = int(os.getenv("DIMENSIONES_EMBEDDINGS", "768"))
-MODELO_LLM = os.getenv("MODELO_LLM", "gemma3:4b")
-OCR_MODO = os.getenv("OCR_MODO", "gemma3").strip().lower()
+# Modelos y proveedores de IA resueltos según PERFIL_IA / --perfil
+PROVEEDOR_EMBEDDINGS = _CFG_IA["PROVEEDOR_EMBEDDINGS"].strip().lower()
+PROVEEDOR_LLM = _CFG_IA["PROVEEDOR_LLM"].strip().lower()
+MODELO_EMBEDDINGS = _CFG_IA["MODELO_EMBEDDINGS"]
+DIMENSIONES_EMBEDDINGS = int(_CFG_IA["DIMENSIONES_EMBEDDINGS"])
+MODELO_LLM = _CFG_IA["MODELO_LLM"]
+OCR_MODO = _CFG_IA["OCR_MODO"].strip().lower()
 MODELOS_PARA_COMPARAR = ["llama3.2:3b", "gemma3:4b", "gemma4:12b", "gemma4:26b"]
+
+
+def resumen_perfil_ia() -> str:
+    """Devuelve un resumen legible del perfil activo al arrancar."""
+    return (
+        f"Perfil: {PERFIL_IA} | "
+        f"Embeddings: {PROVEEDOR_EMBEDDINGS}/{MODELO_EMBEDDINGS} | "
+        f"LLM: {PROVEEDOR_LLM}/{MODELO_LLM} | "
+        f"OCR: {OCR_MODO} | Base: {CARPETA_BASE}"
+    )
 
 # Claves API opcionales para despliegue en VPS (nunca se suben a GitHub)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")

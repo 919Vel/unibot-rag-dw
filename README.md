@@ -162,9 +162,15 @@ Para limpiar la demostración, el primer comando indica cuántas filas están ma
 El mismo repositorio funciona tanto en local (Ollama por defecto) como desplegado 24/7 en un VPS liviano (2 vCPU, 4 GB RAM) cambiando únicamente las variables de `.env` (ver ejemplos completos en [.env.example](.env.example)):
 
 1. **Base de datos en Supabase o Neon:** pegue la URI de conexión en `DATABASE_URL` y `DATABASE_URL_ADMIN` (en Supabase use el **Session Pooler** con `?sslmode=require`) y ejecute una vez `python cargar_dw.py`.
-2. **Elegir perfil de IA en `.env`:**
-   - **Opción 1 (Todo Gemini API — Free Tier, 0 MB de modelos en el VPS):** `PROVEEDOR_EMBEDDINGS=gemini`, `MODELO_EMBEDDINGS=gemini-embedding-2`, `PROVEEDOR_LLM=gemini`, `MODELO_LLM=gemini-3.5-flash-lite` (o `gemini-3.8-flash` / `gemini-4-hydrogen`), `OCR_MODO=gemini`, `CARPETA_BASE=base_vectorial_gemini` y `GEMINI_API_KEY=...`.
-   - **Opción 2 (Híbrida — Embeddings Ollama local + LLM Groq Free):** `PROVEEDOR_EMBEDDINGS=ollama`, `MODELO_EMBEDDINGS=embeddinggemma` (~621 MB RAM en el VPS), `PROVEEDOR_LLM=groq`, `MODELO_LLM=llama-3.3-70b-versatile`, `OCR_MODO=rapidocr` y `GROQ_API_KEY=...`.
+2. **Elegir perfil de IA en `.env` o al arrancar (`PERFIL_IA` / `--perfil`):**
+   - **En VPS (`PERFIL_IA=gemini` — Free Tier, 0 MB de modelos en el servidor):** solo agregue `PERFIL_IA=gemini` y `GEMINI_API_KEY=...` en `.env`. Usa `gemini-embedding-2` (`base_vectorial_gemini/`), `gemini-3.5-flash-lite` y `OCR_MODO=gemini`.
+   - **En local con switch rápido al arrancar:** deje `PERFIL_IA=local` en `.env` y elija el modo sin editar el archivo usando `--perfil`:
+     ```bash
+     .venv/bin/python preguntar.py --perfil local
+     .venv/bin/python preguntar.py --perfil gemini
+     .venv/bin/python bot_telegram.py --perfil hibrido
+     ```
+   - Perfiles disponibles en [config.py](config.py): `local`, `gemini`, `hibrido` (Ollama embeddings + Gemini LLM) y `groq` (Ollama embeddings + Groq `openai/gpt-oss-20b`).
 3. **Indexar y activar como servicio permanente (`systemd`):**
    ```bash
    python indexar.py

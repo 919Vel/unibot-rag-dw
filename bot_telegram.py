@@ -24,7 +24,7 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.constants import ChatAction
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from config import MAX_ARCHIVO_CHAT_MB, MAX_CONCURRENCIA_LLM, TELEGRAM_TOKEN
+from config import MAX_ARCHIVO_CHAT_MB, MAX_CONCURRENCIA_LLM, TELEGRAM_TOKEN, resumen_perfil_ia
 from rag.bitacora import resumen_metricas
 from rag.conversaciones_pg import guardar_conversacion
 from rag.extraer import extraer_archivo_temporal
@@ -258,7 +258,7 @@ def main() -> None:
     nuevos = filters.UpdateType.MESSAGE
     app.add_handler(MessageHandler(nuevos & (filters.PHOTO | filters.Document.ALL), manejar_archivo_o_foto))
     app.add_handler(MessageHandler(nuevos & filters.TEXT & ~filters.COMMAND, manejar_texto))
-    logger.info("UniBot está en línea en Telegram. Ctrl+C para detenerlo.")
+    logger.info("UniBot está en línea en Telegram (%s). Ctrl+C para detenerlo.", resumen_perfil_ia())
     app.run_polling()
 
 

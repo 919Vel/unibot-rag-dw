@@ -8,6 +8,7 @@ Uso:
 """
 import unicodedata
 
+from config import resumen_perfil_ia
 from rag.memoria import MEMORIA
 from rag.responder import responder_completo
 
@@ -93,7 +94,8 @@ CASOS = [
 
 
 def main() -> None:
-    print("\n=== EVALUACIÓN AUTOMÁTICA DE UNIBOT (10 CASOS) ===\n")
+    print(f"\n=== EVALUACIÓN AUTOMÁTICA DE UNIBOT (10 CASOS) ===")
+    print(f"[{resumen_perfil_ia()}]\n")
     aciertos = 0
     graficas_ok = 0
     latencias: list[float] = []

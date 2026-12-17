@@ -321,7 +321,29 @@ def test_5_controles_seguridad() -> None:
     for _ in range(6):
         assert lim.permitir("user_sec") is True
     assert lim.permitir("user_sec") is False
-    print("  OK — Todas las barreras de seguridad bloquearon los ataques simulados.")
+
+    import os
+    from config import _extraer_perfil_cli, resolver_config_ia
+
+    argv_demo = ["preguntar.py", "--perfil", "gemini", "hola"]
+    assert _extraer_perfil_cli(argv_demo) == "gemini"
+    assert argv_demo == ["preguntar.py", "hola"]
+
+    def _fake_dotenv() -> bool:
+        os.environ.setdefault("PROVEEDOR_LLM", "gemini")
+        os.environ.setdefault("CARPETA_BASE", "base_vectorial_gemini")
+        return True
+
+    with patch("config.load_dotenv", side_effect=_fake_dotenv), patch.dict(os.environ, {}, clear=True):
+        perfil_cli, cfg_local = resolver_config_ia("local")
+        assert perfil_cli == "local" and cfg_local["CARPETA_BASE"] == "base_vectorial"
+    with patch("config.load_dotenv", side_effect=_fake_dotenv), patch.dict(
+        os.environ, {"MODELO_LLM": "gemini-3.8-flash"}, clear=True
+    ):
+        perfil_gem, cfg_gem = resolver_config_ia("gemini")
+        assert perfil_gem == "gemini" and cfg_gem["MODELO_LLM"] == "gemini-3.8-flash"
+
+    print("  OK — Todas las barreras de seguridad y perfiles de arranque pasaron.")
 
 
 def test_6_agente_hibrido_e2e() -> None:

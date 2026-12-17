@@ -8,7 +8,7 @@ Es re-ejecutable: borra la colección y la vuelve a llenar, así que no duplica.
 from collections import Counter
 import time
 
-from config import TAMANO_FRAGMENTO
+from config import TAMANO_FRAGMENTO, resumen_perfil_ia
 from rag.base_vectorial import guardar, recrear_coleccion
 from rag.drive import sincronizar
 from rag.extraer import extraer_documentos
@@ -42,4 +42,5 @@ def indexar(bloques: list[dict], tamano: int = TAMANO_FRAGMENTO) -> None:
 
 
 if __name__ == "__main__":
+    print(f"[{resumen_perfil_ia()}]")
     indexar(preparar_corpus())

@@ -10,6 +10,7 @@ Uso:
 """
 from pathlib import Path
 
+from config import resumen_perfil_ia
 from rag.bitacora import resumen_metricas
 from rag.memoria import MEMORIA
 from rag.responder import responder_completo
@@ -17,6 +18,7 @@ from rag.responder import responder_completo
 SESSION_ID = "consola_local"
 
 print("UniBot — Asistente Académico Unicomfacauca (Popayán).")
+print(f"[{resumen_perfil_ia()}]")
 print("Escribe tu pregunta ('nuevo' para reiniciar memoria, 'metricas' para estadísticas, 'salir' para terminar).\n")
 
 while True:
