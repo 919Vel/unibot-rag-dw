@@ -59,9 +59,15 @@ def generar_embeddings(
         vectores: list[list[float]] = []
         for i in range(0, len(textos), _LOTE_MAX_GEMINI_EMBED):
             lote = textos[i : i + _LOTE_MAX_GEMINI_EMBED]
+            # En gemini-embedding-2 una lista plana de str agrega todo en 1 vector;
+            # envolver cada texto en types.Content devuelve 1 vector por elemento.
+            contenidos = [
+                types.Content(parts=[types.Part.from_text(text=t)])
+                for t in lote
+            ]
             resp = cliente.models.embed_content(
                 model=mod,
-                contents=lote,
+                contents=contenidos,
                 config=types.EmbedContentConfig(
                     output_dimensionality=DIMENSIONES_EMBEDDINGS,
                 ),
