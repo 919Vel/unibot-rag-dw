@@ -41,7 +41,7 @@ DISTANCIA_MAXIMA = float(os.getenv("DISTANCIA_MAXIMA", "0.55"))
 # Data Warehouse PostgreSQL (esquema estrella dw)
 # DATABASE_URL usa unibot_lector: lectura de dw e inserción en conversaciones.
 DATABASE_URL = os.getenv("DATABASE_URL")
-# DATABASE_URL_ADMIN solo se usa en cargar_dw.py para crear tablas y datos semilla.
+# DATABASE_URL_ADMIN prepara el esquema y permite limpiar los registros de demostración.
 DATABASE_URL_ADMIN = os.getenv("DATABASE_URL_ADMIN") or DATABASE_URL
 
 # Canal de Telegram

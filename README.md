@@ -115,11 +115,40 @@ La consulta de preguntas sin respuesta conserva el texto y la hora local para re
 
 La entrega requiere al menos 30 preguntas reales hechas por cinco personas o más. Después de recolectarlas, `python consultar_conversaciones.py` imprime las tres tablas Markdown para publicar resultados revisados por el equipo.
 
+### Demostración del registro para el video
+
+El script ejecuta 30 preguntas de cinco participantes simulados con el mismo motor de respuestas y la misma función de guardado que usa Telegram. PostgreSQL identifica el lote con códigos `demo_usr_…` y fechas repartidas en tres días. Ejecutarlo de nuevo conserva un solo lote.
+
+```bash
+.venv/bin/python simular_conversaciones.py
+.venv/bin/python consultar_conversaciones.py
+```
+
+Puede mostrar el lote en el video y enviar una pregunta adicional al bot para enseñar el flujo en vivo. Los códigos `usr_…` del bot identifican consultas de Telegram. Presente el lote `demo_usr_…` como una prueba de persistencia. La recolección con personas que pide la rúbrica sigue siendo un ejercicio separado.
+
+Esta consulta muestra los ocho registros más recientes.
+
+```sql
+SELECT id, codigo_persona, fecha_hora AT TIME ZONE 'America/Bogota' AS hora_bogota,
+       pregunta, respuesta, documento_citado, distancia, respondida, segundos_tardados
+FROM public.conversaciones
+ORDER BY id DESC
+LIMIT 8;
+```
+
+Para limpiar la demostración, el primer comando indica cuántas filas están marcadas. El segundo las elimina usando `DATABASE_URL_ADMIN` y conserva las filas de Telegram.
+
+```bash
+.venv/bin/python limpiar_conversaciones_demo.py
+.venv/bin/python limpiar_conversaciones_demo.py --aplicar
+```
+
 ## Limitaciones
 
 - El asistente cubre el corpus sintético de Popayán. Las cifras históricas, los datos de cupos y las variantes de sede son parte del ejercicio.
 - Gemma 3 puede transcribir mal una cifra en una imagen borrosa o confundir una fila de una tabla. Telegram muestra la fuente para verificar el dato.
 - La distancia coseno y el filtro de instituciones pueden dejar pasar similitudes accidentales o excluir paráfrasis. El modelo puede devolver un rechazo si los fragmentos disponibles son insuficientes.
+- **Compromiso exacto del parámetro `DISTANCIA_MAXIMA` (`0.55` vs `0.61`):** En la prueba con el lote de 30 preguntas de demostración, 3 preguntas válidas quedaron excluidas por superar `0.55`: multa por retraso en biblioteca (`0.5657` en el top-1 y `0.5769` en `Circular_019`), países de intercambio internacional (`0.5753` en `Manual_Bienestar`) y préstamo de portátiles en biblioteca (`0.6070` en `Circular_019`). Subir `DISTANCIA_MAXIMA` a `0.61` permitiría responder las tres, pero abriría la puerta a falsos positivos fuera de tema que comparten palabras como «Popayán» o «cuesta» (por ejemplo, *"¿Cuánto cuesta un pasaje de bus de Cali a Popayán?"*, cuya distancia mínima fue `0.5653`). Se mantuvo `0.55` para priorizar cero respuestas inventadas fuera de dominio, dejando documentada esa franja de solapamiento (`0.56`–`0.61`).
 - En la evaluación, la tarifa de Ingeniería de Sistemas se respondió con la cifra correcta y una cita del catálogo SQL. La respuesta sobre el descuento electoral identificó el porcentaje, pero confundió el beneficio con el que se acumula.
 - El código de persona es un seudónimo estable. El texto libre puede incluir datos que el participante escriba, por lo que el saludo pide evitar información personal.
 
