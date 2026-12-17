@@ -1,23 +1,5 @@
-# Carpeta de documentos (`documentos/`)
+# Corpus de demostración
 
-Aquí se almacenan los documentos institucionales universitarios que indexa `indexar.py` en la base vectorial (`base_vectorial/`).
+Desde la raíz del repositorio, ejecuta `python generar_documentos_demo.py` con Python 3.12 de `.venv`. Se crearán nueve archivos de Unicomfacauca Popayán, con datos sintéticos y sin datos personales. La tabla del [README](../README.md#documentos-y-fuentes) identifica el origen y contenido de cada documento.
 
-## Tipos de archivos soportados
-
-- **Documentos Word (`.docx`):** reglamentos, guías de homologación y manuales con títulos estructurados (`Título 1`, `Título 2`) y tablas.
-- **Documentos PDF digitales (`.pdf`):** estatutos, resoluciones y guías financieras con texto seleccionable.
-- **Documentos escaneados e imágenes (`.pdf` escaneado, `.png`, `.jpg`):** *(en implementación en la Fase 2)* actas, resoluciones firmadas y afiches de convocatorias procesados mediante OCR / visión multimodal antes de fragmentar y vectorizar.
-
-## Sincronización o carga local
-
-- **Desde Google Drive:** configure `CARPETA_DRIVE` en `.env` o `config.py` con una carpeta compartida como *"Cualquier persona con el enlace"* y ejecute:
-  ```bash
-  python -m rag.drive
-  ```
-- **En local (sin Drive):** deje `CARPETA_DRIVE=""` en `.env` o coloque los archivos directamente en esta carpeta y ejecute `python indexar.py`.
-
-Los archivos que se retiren de Drive se mueven automáticamente a `documentos_anteriores/` para evitar pérdida accidental.
-
-## Privacidad y seguridad documental
-
-> **Importante:** Indexe únicamente documentos institucionales públicos o datos sintéticos de demostración para el curso. **Nunca** suba ni indexe listados reales con cédulas, datos personales de estudiantes, contraseñas o documentos confidenciales.
+Para la entrega, sube los nueve archivos generados a una carpeta pública de Google Drive y guarda su enlace en `CARPETA_DRIVE` de `config.py` y en el README.

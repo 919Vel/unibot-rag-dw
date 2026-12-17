@@ -16,7 +16,7 @@ from rag.responder import responder_completo
 
 SESSION_ID = "consola_local"
 
-print("UniBot — Asistente Universitario en consola.")
+print("UniBot — Asistente Académico Unicomfacauca (Popayán).")
 print("Escribe tu pregunta ('nuevo' para reiniciar memoria, 'metricas' para estadísticas, 'salir' para terminar).\n")
 
 while True:

@@ -1,8 +1,4 @@
-"""Motor OCR local (RapidOCR ONNX) + respaldo multimodal con Ollama Vision (gemma3).
-
-Permite leer páginas de PDF escaneados (sin capa de texto) e imágenes PNG/JPG,
-reconstruyendo líneas y tablas ordenadas de arriba hacia abajo.
-"""
+"""Transcribe escaneados con Gemma 3 y respaldo RapidOCR ONNX."""
 import io
 from pathlib import Path
 
@@ -12,13 +8,14 @@ from PIL import Image
 import pypdfium2 as pdfium
 from rapidocr_onnxruntime import RapidOCR
 
-from config import MODELO_LLM
+from config import OCR_MODO
 from rag.seguridad import obtener_logger
 
 logger = obtener_logger("ocr")
 
 _MOTOR_OCR: RapidOCR | None = None
 _MAX_LADO_PX = 2200
+MODELO_VISION = "gemma3:4b"
 
 
 def _obtener_motor_ocr() -> RapidOCR:
@@ -74,7 +71,7 @@ def _agrupar_cajas_en_lineas(resultados, tolerancia_y: float = 16.0) -> str:
 
 
 def analizar_imagen_con_vision(img_bytes: bytes, pregunta_usuario: str = "") -> str:
-    """Usa el modelo multimodal local en Ollama (ej. gemma3:4b) como respaldo visual."""
+    """Usa el modelo multimodal local en Ollama (ej. gemma3:4b) como lector visual."""
     instruccion = (
         "Transcribe con exactitud todo el texto visible, fechas, códigos, cifras en pesos "
         "y tablas de esta imagen en español. No inventes datos que no aparezcan en la imagen."
@@ -83,19 +80,37 @@ def analizar_imagen_con_vision(img_bytes: bytes, pregunta_usuario: str = "") -> 
         instruccion += f"\nEnfócate especialmente en lo relevante para: {pregunta_usuario}"
     try:
         salida = ollama.chat(
-            model=MODELO_LLM,
+            model=MODELO_VISION,
             messages=[{
                 "role": "user",
                 "content": instruccion,
                 "images": [img_bytes],
             }],
-            options={"temperature": 0.1},
+            options={"temperature": 0, "seed": 42, "num_predict": 2048},
             think=False,
         )
         return (salida.message.content or "").strip()
     except Exception as error:
-        logger.warning("Respaldo multimodal de visión no disponible (%s).", error)
+        logger.warning("Lectura con gemma3:4b no disponible (%s).", error)
         return ""
+
+
+def leer_imagen(
+    img_bytes: bytes,
+    usar_vision_fallback: bool = True,
+    pregunta_usuario: str = "",
+) -> tuple[str, str]:
+    """Devuelve la transcripción y su motor, con Gemma como opción principal."""
+    img, bytes_norm = _preparar_imagen(img_bytes)
+    if OCR_MODO == "gemma3" and usar_vision_fallback:
+        texto = analizar_imagen_con_vision(bytes_norm, pregunta_usuario)
+        if sum(c.isalnum() for c in texto) >= 25:
+            logger.info("Lectura de imagen completada con %s.", MODELO_VISION)
+            return texto, MODELO_VISION
+        logger.warning("Transcripción con %s insuficiente; aplicando RapidOCR.", MODELO_VISION)
+
+    resultados, _ = _obtener_motor_ocr()(np.array(img))
+    return _agrupar_cajas_en_lineas(resultados or []), "RapidOCR"
 
 
 def extraer_texto_imagen_bytes(
@@ -103,32 +118,11 @@ def extraer_texto_imagen_bytes(
     usar_vision_fallback: bool = True,
     pregunta_usuario: str = "",
 ) -> str:
-    """Extrae texto de una imagen (PNG/JPG) usando RapidOCR y respaldo de visión opcional."""
-    img, bytes_norm = _preparar_imagen(img_bytes)
-    motor = _obtener_motor_ocr()
-    resultados, _ = motor(np.array(img))
-    texto_ocr = _agrupar_cajas_en_lineas(resultados or [])
-
-    # Si OCR extrajo muy poco texto útil o pegó palabras sin espacios (común en OCR multilingüe),
-    # intenta respaldo visual con el modelo multimodal local (ej. gemma3:4b).
-    alfanum = sum(c.isalnum() for c in texto_ocr)
-    tokens = [t for t in texto_ocr.split() if t != "|"]
-    palabras_pegadas = bool(tokens) and (sum(len(t) for t in tokens) / len(tokens) > 13.0)
-    if (alfanum < 25 or palabras_pegadas) and usar_vision_fallback:
-        logger.info(
-            "OCR con texto escaso o palabras pegadas (chars=%d); refinando con visión %s...",
-            alfanum,
-            MODELO_LLM,
-        )
-        texto_vision = analizar_imagen_con_vision(bytes_norm, pregunta_usuario=pregunta_usuario)
-        if len(texto_vision) >= 30:
-            return texto_vision
-
-    return texto_ocr
+    return leer_imagen(img_bytes, usar_vision_fallback, pregunta_usuario)[0]
 
 
-def ocr_pagina_pdf(ruta_pdf: Path, indice_pagina_cero: int, dpi: int = 200) -> str:
-    """Renderiza una página de PDF a imagen PNG en memoria y aplica OCR."""
+def leer_pagina_pdf(ruta_pdf: Path, indice_pagina_cero: int, dpi: int = 200) -> tuple[str, str]:
+    """Renderiza la página y devuelve su transcripción junto con el motor OCR."""
     doc = pdfium.PdfDocument(str(ruta_pdf))
     try:
         pagina = doc[indice_pagina_cero]
@@ -136,6 +130,10 @@ def ocr_pagina_pdf(ruta_pdf: Path, indice_pagina_cero: int, dpi: int = 200) -> s
         pil_img = bitmap.to_pil()
         buf = io.BytesIO()
         pil_img.save(buf, format="PNG")
-        return extraer_texto_imagen_bytes(buf.getvalue(), usar_vision_fallback=True)
+        return leer_imagen(buf.getvalue())
     finally:
         doc.close()
+
+
+def ocr_pagina_pdf(ruta_pdf: Path, indice_pagina_cero: int, dpi: int = 200) -> str:
+    return leer_pagina_pdf(ruta_pdf, indice_pagina_cero, dpi)[0]

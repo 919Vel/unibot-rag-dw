@@ -57,6 +57,7 @@ def guardar(coleccion, fragmentos: list[dict], vectores: list[list[float]]) -> N
                 "documento": f["documento"],
                 "ubicacion": f["ubicacion"],
                 "metodo": f.get("metodo", "digital"),
+                "motor_ocr": f.get("motor_ocr") or "digital",
             }
             for f in fragmentos
         ],
@@ -83,6 +84,7 @@ def buscar(pregunta: str, k: int = FRAGMENTOS_A_RECUPERAR) -> list[dict]:
             "documento": meta["documento"],
             "ubicacion": meta["ubicacion"],
             "metodo": meta.get("metodo", "digital"),
+            "motor_ocr": meta.get("motor_ocr"),
             "distancia": distancia,
         })
     return encontrados

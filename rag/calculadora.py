@@ -1,7 +1,7 @@
 """Calculadora financiera determinística para matrícula, becas y cuotas sin interés.
 
 Evita errores aritméticos de los modelos pequeños (3B/4B) al aplicar descuentos
-institucionales, el 10% adicional por certificado electoral (Ley 403) y el Plan
+institucionales, el 10% adicional por certificado electoral del escenario y el Plan
 de Pago Fraccionado en 3 cuotas al 0% de interés (40% / 30% / 30%).
 """
 import re
@@ -71,7 +71,7 @@ def calcular_simulacion_matricula(
     cuota_3 = round(total_neto - cuota_1 - cuota_2)
 
     lineas = [
-        "SIMULACIÓN FINANCIERA EXACTA (CALCULADORA OFICIAL):",
+        "SIMULACIÓN FINANCIERA EXACTA (ESCENARIO ACADÉMICO):",
         f"- Programa: {fila['nombre_programa']} | Sede: {fila['ciudad']} ({fila['modalidad']} - {fila['jornada']}) | Periodo: {fila['codigo_periodo']}",
         f"- Valor matrícula base: {_cop(valor_base)}",
     ]
@@ -79,7 +79,7 @@ def calcular_simulacion_matricula(
         lineas.append(f"- Beneficio aplicado: {nombre_beca} (-{pct_beca:.0f}% = -{_cop(descuento_beca)})")
         lineas.append(f"- Subtotal con beca: {_cop(subtotal_tras_beca)}")
     if aplica_electoral:
-        lineas.append(f"- Descuento adicional certificado electoral Ley 403 (-10% acumulable = -{_cop(descuento_electoral)})")
+        lineas.append(f"- Descuento adicional certificado electoral (-10% acumulable = -{_cop(descuento_electoral)})")
     lineas.append(f"- VALOR TOTAL NETO A PAGAR: {_cop(total_neto)}")
     lineas.append(
         f"- Plan de Pago Fraccionado en 3 cuotas sin interés (estratos 1, 2 y 3 con codeudor): "

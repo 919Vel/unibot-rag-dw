@@ -3,7 +3,7 @@
 Cada documento se convierte en una lista de bloques con su procedencia y método:
   - Word (.docx): un bloque por sección (cada título abre una sección), tablas formateadas.
   - PDF (.pdf):   un bloque por página; si la página no tiene texto seleccionable (<30 alfanum.),
-                  se activa automáticamente OCR (RapidOCR + respaldo visión).
+                  se activa automáticamente OCR (Gemma 3 + respaldo RapidOCR).
   - Imagen (.png/.jpg/.jpeg): extracción directa mediante OCR / visión multimodal.
 
 Prueba:  python -m rag.extraer
@@ -21,7 +21,7 @@ from config import (
     MAX_PAGINAS_OCR_INDEX,
     PIE_DE_PAGINA,
 )
-from rag.ocr import extraer_texto_imagen_bytes, ocr_pagina_pdf
+from rag.ocr import leer_imagen, leer_pagina_pdf
 from rag.seguridad import obtener_logger, validar_archivo
 
 logger = obtener_logger("extraer")
@@ -62,12 +62,14 @@ def extraer_pdf(ruta: Path, max_paginas: int = MAX_PAGINAS_OCR_INDEX) -> list[di
             })
         else:
             logger.info("Aplicando OCR a %s (página %d)...", ruta.name, numero)
-            texto_ocr = limpiar(ocr_pagina_pdf(ruta, numero - 1))
+            texto_ocr, motor = leer_pagina_pdf(ruta, numero - 1)
+            texto_ocr = limpiar(texto_ocr)
             if texto_ocr.strip():
                 bloques.append({
                     "documento": ruta.name,
                     "ubicacion": f"página {numero} (escaneado OCR)",
                     "metodo": "ocr_escaneado",
+                    "motor_ocr": motor,
                     "texto": texto_ocr,
                 })
     return bloques
@@ -118,7 +120,7 @@ def extraer_word(ruta: Path) -> list[dict]:
 def extraer_imagen(ruta: Path, pregunta_usuario: str = "") -> list[dict]:
     """Lee una imagen PNG/JPG escaneada mediante OCR / visión multimodal."""
     logger.info("Aplicando OCR a imagen %s...", ruta.name)
-    texto = extraer_texto_imagen_bytes(
+    texto, motor = leer_imagen(
         ruta.read_bytes(),
         usar_vision_fallback=True,
         pregunta_usuario=pregunta_usuario,
@@ -129,6 +131,7 @@ def extraer_imagen(ruta: Path, pregunta_usuario: str = "") -> list[dict]:
         "documento": ruta.name,
         "ubicacion": "imagen completa (OCR)",
         "metodo": "ocr_imagen",
+        "motor_ocr": motor,
         "texto": texto,
     }]
 

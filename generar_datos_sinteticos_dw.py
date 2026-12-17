@@ -19,28 +19,27 @@ PERIODOS = [
     (5, "2027-1", 2027, 1, "2026-10-01", "2027-01-25", True),
 ]
 
-# (id, snies, nombre, facultad, nivel, creditos, semestres, acreditado, matricula_2025_cop, icfes_base, empleab_base)
+# (id, snies, nombre, facultad, nivel, creditos, semestres, acreditado, matricula_2027_cop, icfes_base, empleab_base)
 PROGRAMAS = [
-    (1, "SNIES-109101", "Ingeniería de Datos e Inteligencia Artificial", "Ingeniería y Tecnología", "Pregrado", 160, 9, True, 6_400_000, 325, 95.5),
-    (2, "SNIES-102340", "Ingeniería de Sistemas", "Ingeniería y Tecnología", "Pregrado", 162, 10, True, 6_100_000, 315, 94.0),
-    (3, "SNIES-103112", "Ingeniería Industrial", "Ingeniería y Tecnología", "Pregrado", 164, 10, True, 5_900_000, 305, 91.2),
-    (4, "SNIES-104220", "Administración de Empresas", "Ciencias Económicas y Administrativas", "Pregrado", 152, 9, True, 4_700_000, 285, 88.0),
-    (5, "SNIES-104510", "Contaduría Pública", "Ciencias Económicas y Administrativas", "Pregrado", 154, 9, False, 4_200_000, 275, 89.5),
-    (6, "SNIES-105880", "Medicina", "Ciencias de la Salud", "Pregrado", 240, 12, True, 13_800_000, 370, 96.4),
-    (7, "SNIES-105912", "Enfermería", "Ciencias de la Salud", "Pregrado", 160, 8, True, 5_600_000, 300, 93.1),
-    (8, "SNIES-106301", "Psicología", "Humanidades y Ciencias Sociales", "Pregrado", 156, 10, True, 5_100_000, 290, 86.2),
-    (9, "SNIES-106445", "Derecho", "Humanidades y Ciencias Sociales", "Pregrado", 166, 10, True, 5_300_000, 298, 87.5),
-    (10, "SNIES-111205", "Especialización en Analítica de Negocios", "Ingeniería y Tecnología", "Especialización", 28, 2, True, 5_400_000, 300, 94.8),
-    (11, "SNIES-111289", "Especialización en Ciberseguridad", "Ingeniería y Tecnología", "Especialización", 30, 2, False, 5_700_000, 305, 95.2),
-    (12, "SNIES-112044", "Maestría en Ciencia de Datos", "Ingeniería y Tecnología", "Maestría", 52, 4, True, 7_800_000, 320, 96.8),
+    (1, "SNIES-109101", "Ingeniería de Datos e Inteligencia Artificial", "Ingeniería y Tecnología", "Pregrado", 160, 9, True, 5_400_000, 325, 95.5),
+    (2, "SNIES-102340", "Ingeniería de Sistemas", "Ingeniería y Tecnología", "Pregrado", 162, 10, True, 4_950_000, 315, 94.0),
+    (3, "SNIES-103112", "Ingeniería Industrial", "Ingeniería y Tecnología", "Pregrado", 164, 10, True, 4_850_000, 305, 91.2),
+    (4, "SNIES-104220", "Administración de Empresas", "Ciencias Económicas y Administrativas", "Pregrado", 152, 9, True, 4_100_000, 285, 88.0),
+    (5, "SNIES-104510", "Contaduría Pública", "Ciencias Económicas y Administrativas", "Pregrado", 154, 9, False, 3_850_000, 275, 89.5),
+    (6, "SNIES-105880", "Tecnología en Desarrollo de Software", "Ingeniería y Tecnología", "Tecnología", 96, 6, False, 3_450_000, 270, 91.4),
+    (7, "SNIES-105912", "Comunicación Social y Periodismo", "Humanidades y Ciencias Sociales", "Pregrado", 144, 8, False, 4_000_000, 280, 85.1),
+    (8, "SNIES-106301", "Psicología", "Humanidades y Ciencias Sociales", "Pregrado", 156, 10, True, 4_750_000, 290, 86.2),
+    (9, "SNIES-106445", "Derecho", "Humanidades y Ciencias Sociales", "Pregrado", 166, 10, True, 4_600_000, 298, 87.5),
+    (10, "SNIES-111205", "Especialización en Analítica de Negocios", "Ingeniería y Tecnología", "Especialización", 28, 2, True, 5_250_000, 300, 94.8),
+    (11, "SNIES-111289", "Especialización en Ciberseguridad", "Ingeniería y Tecnología", "Especialización", 30, 2, False, 5_750_000, 305, 95.2),
+    (12, "SNIES-112044", "Maestría en Ciencia de Datos", "Ingeniería y Tecnología", "Maestría", 52, 4, True, 7_200_000, 320, 96.8),
 ]
 
 SEDES = [
-    (1, "CALI", "Campus Sur Cali", "Cali", "Valle del Cauca", "Calle 18 # 118-250, Pance"),
-    (2, "POPY", "Campus Histórico Popayán", "Popayán", "Cauca", "Carrera 5 # 4-70, Centro"),
-    (3, "PAST", "Campus Andino Pasto", "Pasto", "Nariño", "Avenida Panamericana Km 3"),
-    (4, "BOGO", "Campus Norte Bogotá", "Bogotá", "Cundinamarca", "Autopista Norte # 195-40"),
-    (5, "VIRT", "Campus Digital Nacional", "Virtual", "Nacional", "Plataforma LMS Universidad Multicampus"),
+    (1, "POP_CENTRO", "Sede Principal Centro", "Popayán", "Cauca", "Calle 4 # 8-30, Popayán, Cauca"),
+    (2, "POP_NORTE", "Campus Norte", "Popayán", "Cauca", "Carrera 9 # 71N-50, Popayán, Cauca"),
+    (3, "POP_TECH", "Edificio de Ingenierías y Laboratorios", "Popayán", "Cauca", "Calle 5 # 10-18, Popayán, Cauca"),
+    (4, "VIRTUAL", "Campus Digital Unicomfacauca", "Virtual", "Cauca", "Virtual, Cauca / Nacional"),
 ]
 
 MODALIDADES = [
@@ -53,27 +52,32 @@ MODALIDADES = [
 
 BECAS = [
     (1, "PLENA", "Matrícula Plena (Sin Beca)", 0.00, 0.00, "Todos"),
-    (2, "BECA_EXCELENCIA", "Beca Excelencia Académica", 50.00, 4.50, "Pregrado y Posgrado"),
-    (3, "BECA_LIDERAZGO", "Beca Liderazgo Regional", 30.00, 4.00, "Pregrado"),
+    (2, "BECA_EXCELENCIA", "Beca Excelencia Académica", 50.00, 4.50, "Todos"),
+    (3, "BECA_LIDERAZGO", "Beca Liderazgo Regional", 30.00, 4.00, "Pregrado y Tecnología"),
     (4, "BECA_STEM", "Beca Talento Mujeres y Jóvenes STEM", 40.00, 4.20, "Ingeniería y Tecnología"),
     (5, "CONVENIO_EGRESADO", "Descuento Familiar y Egresados", 15.00, 3.80, "Todos"),
 ]
 
 # Oferta realista por programa: lista de tuplas (id_sede, id_modalidad)
 OFERTA_BASE = {
-    1: [(1, 1), (4, 1), (5, 4)],               # Ing. Datos e IA: Cali, Bogotá, Virtual
-    2: [(1, 1), (2, 1), (3, 2), (5, 4)],       # Ing. Sistemas: Cali, Popayán, Pasto, Virtual
-    3: [(1, 1), (2, 2), (4, 2)],               # Ing. Industrial: Cali, Popayán, Bogotá
-    4: [(1, 2), (2, 1), (3, 1), (5, 4)],       # Administración: Cali, Popayán, Pasto, Virtual
-    5: [(2, 2), (3, 2), (5, 4)],               # Contaduría: Popayán, Pasto, Virtual
-    6: [(1, 1), (4, 1)],                       # Medicina: Cali, Bogotá
-    7: [(2, 1), (3, 1)],                       # Enfermería: Popayán, Pasto
-    8: [(1, 1), (2, 1), (3, 1)],               # Psicología: Cali, Popayán, Pasto
-    9: [(1, 2), (2, 1), (4, 2)],               # Derecho: Cali, Popayán, Bogotá
-    10: [(1, 3), (5, 4)],                      # Esp. Analítica: Cali Híbrida, Virtual
-    11: [(4, 3), (5, 4)],                      # Esp. Ciberseguridad: Bogotá Híbrida, Virtual
-    12: [(1, 3), (4, 5), (5, 4)],              # Maestría Ciencia de Datos: Cali, Bogotá, Virtual
+    1: [(3, 1), (4, 4)],
+    2: [(3, 1), (4, 4)],
+    3: [(2, 1), (3, 2)],
+    4: [(1, 2), (4, 4)],
+    5: [(1, 2), (4, 4)],
+    6: [(3, 2), (4, 4)],
+    7: [(1, 1), (2, 2)],
+    8: [(1, 1), (2, 1)],
+    9: [(1, 1), (2, 2)],
+    10: [(3, 3), (4, 4)],
+    11: [(3, 3), (4, 4)],
+    12: [(3, 5), (4, 4)],
 }
+
+
+def valor_matricula(tarifa_2027: int, anio: int) -> int:
+    """Tarifa común a las sedes, con ajuste histórico para años anteriores."""
+    return round(tarifa_2027 / (1.055 ** (2027 - anio)) / 50_000) * 50_000
 
 
 def sql_str(valor: str) -> str:
@@ -137,27 +141,24 @@ def generar_sql(ruta_salida: Path = RUTA_SALIDA) -> dict[str, int]:
     becas_por_id = {b[0]: b for b in BECAS}
 
     for id_periodo, _cod, anio, _sem, _fi, _fc, es_activo in PERIODOS:
-        factor_ipc = 1.0 + 0.055 * (anio - 2025)
         for pr in PROGRAMAS:
-            id_prog, _snies, _nom, facultad, nivel, _cred, _dur, _acred, mat_2025, icfes_base, emp_base = pr
+            id_prog, _snies, _nom, facultad, nivel, _cred, _dur, _acred, tarifa_2027, icfes_base, emp_base = pr
             for id_sede, id_mod in OFERTA_BASE[id_prog]:
-                # Ajuste regional suave (Virtual y Popayán/Pasto ligeramente más económicos que Bogotá)
-                factor_sede = {1: 1.00, 2: 0.94, 3: 0.94, 4: 1.06, 5: 0.86}[id_sede]
-                valor_base = round((mat_2025 * factor_ipc * factor_sede) / 50_000) * 50_000
+                valor_base = valor_matricula(tarifa_2027, anio)
 
                 # Cohorte base (PLENA) + becas aplicables al programa
                 becas_aplicables = [1, 2, 5]
-                if nivel == "Pregrado":
+                if nivel in {"Pregrado", "Tecnología"}:
                     becas_aplicables.append(3)
                 if facultad == "Ingeniería y Tecnología":
                     becas_aplicables.append(4)
 
                 for id_beca in becas_aplicables:
                     descuento = becas_por_id[id_beca][3]
-                    valor_neto = round((valor_base * (1.0 - descuento / 100.0)) / 10_000) * 10_000
+                    valor_neto = round(valor_base * (100 - descuento) / 100)
 
                     if id_beca == 1:
-                        cupos = rng.randint(45, 95) if nivel == "Pregrado" else rng.randint(25, 45)
+                        cupos = rng.randint(45, 95) if nivel in {"Pregrado", "Tecnología"} else rng.randint(25, 45)
                     else:
                         cupos = rng.randint(5, 16)
 

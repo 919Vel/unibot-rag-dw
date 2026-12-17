@@ -2,7 +2,7 @@
 
 Guarda los últimos N turnos en memoria RAM (sin persistir datos personales)
 con expiración automática por inactividad. Permite que preguntas cortas como
-"¿Y cuántos cupos quedan?" o "¿Y en Bogotá?" hereden el tema del turno previo.
+"¿Y cuántos cupos quedan?" o "¿Y en Campus Norte?" hereden el tema del turno previo.
 """
 from collections import defaultdict, deque
 import re

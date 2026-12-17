@@ -19,6 +19,7 @@ SCRIPTS = [
     Path("datos/01_esquema_estrella.sql"),
     RUTA_SALIDA,
     Path("datos/03_rol_solo_lectura.sql"),
+    Path("sql/01_tabla_conversaciones.sql"),
 ]
 
 TABLAS = [

@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import threading
 import time
+import unicodedata
 import zipfile
 
 from config import (
@@ -159,6 +160,36 @@ def sanitizar_pregunta(texto: str, max_chars: int = MAX_PREGUNTA_CHARS) -> str:
     if len(limpio) > max_chars:
         limpio = limpio[:max_chars].rstrip()
     return limpio
+
+
+_OTRA_UNIVERSIDAD_RE = re.compile(
+    r"\b(?:unicauca|univalle|unal|unad|fup|javeriana|icesi|eafit|remington|"
+    r"maria cano|fundacion universitaria(?:\s+de\s+popayan)?|"
+    r"universidad\s+(?:(?:de|del)\s+(?!unicomfacauca\b)\w+|"
+    r"(?:nacional|pontificia|cooperativa|autonoma|libre|santo tomas)\b)|"
+    r"los (?:andes|angeles)|otra universidad|u\.?\s+del cauca)\b"
+)
+_ORIGEN_TRANSFERENCIA_RE = re.compile(
+    r"\b(?:homolog\w*|transfer\w*|traslad\w*|reconoc\w*)\b"
+    r"[^?;.!]{0,80}\b(?:de|desde|(?:cursad[oa]s?|aprobadas?)\s+en)\s+$"
+)
+
+
+def detectar_otra_universidad(pregunta: str) -> bool:
+    """Identifica instituciones ajenas, salvo cuando se citan como origen académico."""
+    texto = unicodedata.normalize("NFD", pregunta.casefold())
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    for mencion in _OTRA_UNIVERSIDAD_RE.finditer(texto):
+        prefijo = texto[:mencion.start()]
+        sufijo = texto[mencion.end():]
+        # Las menciones consecutivas «Universidad del Cauca (Unicauca)» son un solo origen.
+        prefijo = _OTRA_UNIVERSIDAD_RE.sub("", prefijo).rstrip(" (")
+        prefijo = re.sub(r"\b(?:la|el)\s*$", "", prefijo).rstrip() + " "
+        if not _ORIGEN_TRANSFERENCIA_RE.search(prefijo):
+            return True
+        if re.match(r"[^?;.!]{0,30}\b(?:y|tambien)\s+(?:cuanto|que|cuando|donde|como)\b", sufijo):
+            return True
+    return False
 
 
 def detectar_intento_inyeccion_prompt(texto: str) -> bool:

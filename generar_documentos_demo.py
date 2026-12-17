@@ -1,28 +1,20 @@
-"""Generador reproducible del corpus documental universitario ampliado (8 documentos).
-
-Crea en documentos/:
-  1. Reglamento_Admisiones_y_Homologaciones.docx                 (Word con títulos y tabla)
-  2. Guia_Matricula_Financiera_y_Credito.pdf                     (PDF digital con pie de página)
-  3. Resolucion_042_Calendario_2027_escaneado.pdf                (PDF 100% imagen sin texto -> OCR)
-  4. Afiche_Convocatoria_Becas_STEM_2027.png                     (Imagen escaneada/afiche -> OCR)
-  5. Reglamento_Practicas_Pasantias_y_Grado.docx                 (Word: prácticas, grado e inglés)
-  6. Manual_Bienestar_Salud_y_Movilidad_Internacional.pdf        (PDF digital: salud, bonos, intercambios)
-  7. Circular_019_Parqueaderos_Biblioteca_y_Horarios_escaneado.pdf (PDF 100% imagen sin texto -> OCR)
-  8. Guia_Soporte_TI_Plataforma_LMS_y_Carne.docx                 (Word: Canvas LMS, correo y beneficios TI)
-
-Uso:
-    python generar_documentos_demo.py
-"""
+"""Genera el corpus sintético y reproducible de Unicomfacauca Popayán."""
 from pathlib import Path
 
 from docx import Document
 from PIL import Image, ImageDraw, ImageFont
+from pypdf import PdfReader
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
 from config import CARPETA_DOCUMENTOS, PIE_DE_PAGINA
+from generar_datos_sinteticos_dw import (
+    BECAS, MODALIDADES, OFERTA_BASE, PERIODOS, PROGRAMAS, SEDES, valor_matricula,
+)
 
 CARPETA = Path(CARPETA_DOCUMENTOS)
+AVISO = "Unicomfacauca Popayán · Material sintético de demostración académica"
+PERIODO_ACTIVO = next(periodo for periodo in PERIODOS if periodo[-1])
 
 FUENTE_REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FUENTE_NEGRITA = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -35,11 +27,13 @@ def _cargar_fuente(ruta: str, tamano: int):
 
 
 def _dibujar_pdf_digital(ruta: Path, paginas: list[tuple[str, list[str]]]) -> Path:
-    c = canvas.Canvas(str(ruta), pagesize=letter)
+    c = canvas.Canvas(str(ruta), pagesize=letter, invariant=True)
     _ancho, alto = letter
     for num_pag, (titulo, parrafos) in enumerate(paginas, start=1):
         c.setFont("Helvetica-Bold", 14.5)
         c.drawString(50, alto - 60, titulo)
+        c.setFont("Helvetica-Oblique", 9)
+        c.drawString(50, alto - 77, AVISO)
         c.setFont("Helvetica", 10.5)
         y = alto - 95
         for parrafo in parrafos:
@@ -47,7 +41,7 @@ def _dibujar_pdf_digital(ruta: Path, paginas: list[tuple[str, list[str]]]) -> Pa
             linea = ""
             for p in palabras:
                 prueba = f"{linea} {p}".strip()
-                if len(prueba) > 86:
+                if c.stringWidth(prueba, "Helvetica", 10.5) > 512:
                     c.drawString(50, y, linea)
                     y -= 16
                     linea = p
@@ -63,13 +57,26 @@ def _dibujar_pdf_digital(ruta: Path, paginas: list[tuple[str, list[str]]]) -> Pa
     return ruta
 
 
+def _nuevo_word() -> Document:
+    doc = Document()
+    doc.sections[0].footer.paragraphs[0].text = AVISO
+    return doc
+
+
+def _pagina_word(doc, titulo: str, *parrafos: str) -> None:
+    if doc.paragraphs:
+        doc.add_page_break()
+    doc.add_heading(titulo, level=1)
+    for parrafo in parrafos:
+        doc.add_paragraph(parrafo)
+
+
 def crear_docx_reglamento() -> Path:
     ruta = CARPETA / "Reglamento_Admisiones_y_Homologaciones.docx"
-    doc = Document()
+    doc = _nuevo_word()
     doc.add_heading("Reglamento de Admisiones, Homologaciones y Devoluciones", level=1)
     doc.add_paragraph(
-        "Universidad Multicampus de Colombia. Documento oficial vigente para los periodos "
-        "académicos 2026 y 2027 en todas las sedes (Cali, Popayán, Pasto, Bogotá y Campus Virtual)."
+        "Unicomfacauca Popayán. Reglamento de demostración para los periodos 2026 y 2027."
     )
 
     doc.add_heading("Requisitos de Inscripción a Pregrado y Posgrado", level=2)
@@ -80,7 +87,7 @@ def crear_docx_reglamento() -> Path:
         "profesional universitario, hoja de vida y entrevista académica con la coordinación del programa."
     )
 
-    doc.add_heading("Homologación de Materias y Transferencia Externa", level=2)
+    _pagina_word(doc, "Homologación de Materias y Transferencia Externa")
     doc.add_paragraph(
         "Los estudiantes provenientes de otras instituciones de educación superior reconocidas por "
         "el Ministerio de Educación pueden solicitar homologación de asignaturas cumpliendo las "
@@ -103,7 +110,14 @@ def crear_docx_reglamento() -> Path:
         for col, valor in enumerate(fila):
             tabla.rows[idx].cells[col].text = valor
 
-    doc.add_heading("Política de Aplazamiento y Devolución de Matrícula", level=2)
+    _pagina_word(doc, "Transferencia interna",
+        "El cambio interno de programa exige un promedio acumulado mínimo de 3.5/5.0 y ausencia de sanciones. "
+        "Radique la solicitud en el portal académico con un historial de asignaturas. La coordinación del programa "
+        "revisa equivalencias y disponibilidad. El plazo de respuesta es de tres días hábiles.")
+    _pagina_word(doc, "Validación por suficiencia",
+        "El estudiante presenta un examen teórico-práctico con la coordinación de la asignatura y necesita una nota "
+        "mínima de 4.0/5.0 para aprobar. La coordinación comunica el resultado en ocho días hábiles.")
+    _pagina_word(doc, "Política de Aplazamiento y Devolución de Matrícula")
     doc.add_paragraph(
         "Si un estudiante matriculado solicita retiro antes del inicio oficial de clases, la "
         "universidad reembolsa el 90% del valor pagado de matrícula. Si la solicitud se radica "
@@ -128,8 +142,8 @@ def crear_pdf_guia_financiera() -> Path:
                     "mediante botón PSE, tarjeta de crédito o de forma presencial en Bancolombia y Banco "
                     "de Bogotá presentando el código de barras generado en el portal estudiantil.",
                     "2. Plan de Pago Fraccionado Directo (0% interés): Los estudiantes de estratos 1, 2 y 3 "
-                    "pueden diferir el valor de su semestre en tres (3) cuotas iguales directamente con la "
-                    "Universidad Multicampus sin intereses corrientes: 40% al momento de la matrícula, 30% en "
+                    "pueden diferir el valor de su semestre en tres (3) cuotas directamente con la "
+                    "Unicomfacauca Popayán sin intereses corrientes: 40% al momento de la matrícula, 30% en "
                     "el segundo mes de clases y 30% antes de exámenes finales. Requiere un codeudor o avalista "
                     "con ingresos demostrables.",
                     "3. Financiación externa: La universidad mantiene convenios vigentes con ICETEX (líneas "
@@ -143,14 +157,42 @@ def crear_pdf_guia_financiera() -> Path:
                     "Académica del 50%, Beca Talento STEM del 40%, Beca Liderazgo Regional del 30% y Convenio "
                     "Egresados del 15%) no son acumulables entre sí. En caso de que un aspirante cumpla "
                     "requisitos para más de un beneficio, se aplica automáticamente el descuento de mayor valor.",
-                    "2. Descuento por certificado electoral: De conformidad con la Ley 403 de 1997, el "
-                    "descuento del 10% por presentar el certificado electoral vigente SÍ es acumulable con "
-                    "cualquier beca institucional o convenio.",
+                    "2. Descuento por certificado electoral: En este escenario académico, el beneficio del 10% es "
+                    "acumulable y se aplica al saldo después de la beca. El certificado debe estar vigente. La Ley 403 "
+                    "de 1997 es la referencia del estímulo electoral para instituciones oficiales.",
                     "3. Renovación semestral de becas: Para conservar una beca en el semestre siguiente, el "
                     "estudiante debe matricular al menos el 80% de los créditos del periodo, no reprobar "
                     "ninguna asignatura y mantener el promedio mínimo exigido por su beca.",
                 ],
             ),
+            ("Conciliación del recibo", [
+                "El recibo de matrícula se genera en el portal académico después de confirmar el programa y la jornada. "
+                "Revise que el periodo, la tarifa y los descuentos coincidan con la liquidación antes de pagar.",
+                "Conserve el comprobante de la transacción. Si el pago no aparece en el portal, solicite una conciliación en Tesorería "
+                "con el número de recibo y la referencia del banco.",
+            ]),
+            ("Solicitud de crédito directo", [
+                "Diligencie la solicitud en Tesorería antes del vencimiento de la matrícula ordinaria. Anexe la constancia de estrato "
+                "y los soportes de ingresos del avalista. Tesorería envía el plan de pagos al correo institucional.",
+                "La primera cuota habilita la legalización de matrícula una vez aceptado el acuerdo.",
+            ]),
+            ("Convenios con ICETEX", [
+                "Verifique la convocatoria de la línea de crédito, los requisitos de admisión y la legalización de garantías. "
+                "La oficina de financiación emite la constancia de admisión y el recibo para tramitar el desembolso.",
+                "El estudiante consulta su estado de desembolso directamente en el portal de ICETEX.",
+            ]),
+            ("Orden de aplicación de beneficios", [
+                "Tesorería calcula primero la beca institucional aplicable de mayor valor. Si el estudiante presenta el certificado "
+                "electoral vigente, aplica el descuento del 10% sobre el saldo. El plan de pagos se calcula sobre el monto neto.",
+            ]),
+            ("Renovación de crédito y becas", [
+                "El trámite de renovación incluye consultar el estado del beneficio, actualizar los soportes y revisar el recibo ajustado. "
+                "En caso de beca, el comité verifica la carga académica y el cumplimiento del promedio mínimo antes de emitir la renovación.",
+            ]),
+            ("Canales de atención financiera", [
+                "Tesorería de la Sede Principal Centro atiende discrepancias de liquidación. El portal académico recibe solicitudes de "
+                "conciliación, soportes de beca y documentos del avalista. Conserve el número de radicado para consultar el estado.",
+            ]),
         ],
     )
 
@@ -170,7 +212,7 @@ def crear_pdf_escaneado_resolucion() -> Path:
         return img, draw
 
     p1, d1 = nueva_hoja()
-    d1.text((130, 120), "UNIVERSIDAD MULTICAMPUS DE COLOMBIA - RECTORÍA", fill=(20, 40, 90), font=f_titulo)
+    d1.text((130, 120), "UNICOMFACAUCA POPAYÁN - RECTORÍA", fill=(20, 40, 90), font=f_titulo)
     d1.text((130, 180), "RESOLUCIÓN RECTORAL No. 042 DE DICIEMBRE DE 2026", fill=(140, 20, 20), font=f_sub)
     d1.text(
         (130, 235),
@@ -183,7 +225,7 @@ def crear_pdf_escaneado_resolucion() -> Path:
     d1.text((130, 330), "ARTÍCULO 1. FECHAS OFICIALES DEL PERIODO ACADÉMICO 2027-1", fill=(20, 40, 90), font=f_sub)
     filas_cal = [
         "Actividad académica 2027-1                         Fecha límite oficial",
-        "Cierre de inscripciones ordinarias 2027-1          25 de enero de 2027",
+        f"Cierre de inscripciones ordinarias 2027-1          {int(PERIODO_ACTIVO[5][-2:])} de enero de {PERIODO_ACTIVO[2]}",
         "Publicación de lista de admitidos                  26 de enero de 2027",
         "Pago de matrícula ordinaria sin recargo            Hasta el 29 de enero de 2027",
         "Matrícula extraordinaria (recargo del 8%)          Del 30 de enero al 5 de febrero de 2027",
@@ -218,7 +260,7 @@ def crear_pdf_escaneado_resolucion() -> Path:
     d1.rectangle([1050, 1960, 1510, 2140], outline=(160, 30, 30), width=4)
     d1.text((1085, 1995), "COPIA ESCANEADA", fill=(160, 30, 30), font=f_sello)
     d1.text((1085, 2040), "SECRETARÍA GENERAL", fill=(160, 30, 30), font=f_sello)
-    d1.text((1085, 2085), "ORIGINAL FIRMADO", fill=(160, 30, 30), font=f_sello)
+    d1.text((1085, 2085), "MUESTRA ACADÉMICA", fill=(160, 30, 30), font=f_sello)
 
     p2, d2 = nueva_hoja()
     d2.text((130, 120), "RESOLUCIÓN RECTORAL No. 042 - CONTINUACIÓN (PÁGINA 2)", fill=(20, 40, 90), font=f_sub)
@@ -245,8 +287,11 @@ def crear_pdf_escaneado_resolucion() -> Path:
 
     d2.text((130, 960), "COMUNÍQUESE Y CÚMPLASE.", fill=(20, 20, 20), font=f_sub)
     d2.line([(130, 1140), (680, 1140)], fill=(30, 30, 30), width=3)
-    d2.text((130, 1160), "Dra. Elena Patricia Morales", fill=(20, 20, 20), font=f_sub)
-    d2.text((130, 1200), "Rectora General - Universidad Multicampus", fill=(50, 50, 50), font=f_texto)
+    d2.text((130, 1160), "Material sintético de demostración académica", fill=(20, 20, 20), font=f_sub)
+    d2.text((130, 1200), "Rectora General - Unicomfacauca Popayán", fill=(50, 50, 50), font=f_texto)
+
+    d1.text((130, 2200), AVISO, fill=(60, 60, 70), font=f_texto)
+    d2.text((130, 2200), AVISO, fill=(60, 60, 70), font=f_texto)
 
     p1 = p1.rotate(0.4, resample=Image.Resampling.BICUBIC, fillcolor=(245, 243, 236))
     p2 = p2.rotate(-0.4, resample=Image.Resampling.BICUBIC, fillcolor=(245, 243, 236))
@@ -265,20 +310,20 @@ def crear_afiche_png_becas() -> Path:
 
     d.rectangle([0, 0, 1400, 175], fill=(18, 52, 110))
     d.text((70, 42), "CONVOCATORIA BECA TALENTO STEM 2027-1", fill=(255, 255, 255), font=f_h1)
-    d.text((70, 108), "Facultad de Ingeniería y Tecnología - Universidad Multicampus", fill=(210, 228, 255), font=f_h2)
+    d.text((70, 108), "Facultad de Ingeniería y Tecnología - Unicomfacauca Popayán", fill=(210, 228, 255), font=f_h2)
 
     d.rectangle([60, 215, 1340, 930], outline=(18, 52, 110), width=4, fill=(255, 255, 255))
     lineas = [
-        "Beneficio: 40% de descuento en el valor de la matrícula semestral.",
+        f"Beneficio: {BECAS[3][3]:.0f}% de descuento en el valor de la matrícula semestral.",
         "Aplica para: Ingeniería de Datos e IA, Ingeniería de Sistemas,",
         "Ingeniería Industrial, Ciberseguridad y Ciencia de Datos.",
         "",
         "Requisitos de postulación:",
         "- Puntaje Saber 11 mínimo de 310 puntos (aspirantes nuevos)",
-        "  o promedio universitario mínimo de 4.2 sobre 5.0.",
+        f"  o promedio universitario mínimo de {BECAS[3][4]:.1f} sobre 5.0.",
         "- Código oficial de convocatoria: CONV-STEM-27.",
         "- Fecha límite de envío de documentos: 20 de enero de 2027.",
-        "- Enviar soporte y formulario F-BEC-01 a: becas@unimulticampus.edu.co",
+        "- Enviar soporte y formulario F-BEC-01 a: becas@unicomfacauca.example",
     ]
     y = 260
     for linea in lineas:
@@ -286,16 +331,17 @@ def crear_afiche_png_becas() -> Path:
             d.text((100, y), linea, fill=(25, 30, 40), font=f_body)
         y += 58
 
+    d.text((100, 962), AVISO, fill=(25, 30, 40), font=f_body)
     img.save(ruta, "PNG")
     return ruta
 
 
 def crear_docx_practicas_y_grado() -> Path:
     ruta = CARPETA / "Reglamento_Practicas_Pasantias_y_Grado.docx"
-    doc = Document()
+    doc = _nuevo_word()
     doc.add_heading("Reglamento de Prácticas Profesionales, Opciones de Grado e Inglés", level=1)
     doc.add_paragraph(
-        "Normativa académica vigente para estudiantes de pregrado y posgrado de la Universidad Multicampus."
+        "Normativa académica vigente para estudiantes de pregrado y posgrado de la Unicomfacauca Popayán."
     )
 
     doc.add_heading("Requisitos para Iniciar Práctica Profesional", level=2)
@@ -306,7 +352,7 @@ def crear_docx_practicas_y_grado() -> Path:
         "dictado por la Oficina de Egresados y Prácticas."
     )
 
-    doc.add_heading("Modalidades de Opción de Grado", level=2)
+    _pagina_word(doc, "Modalidades de Opción de Grado")
     tabla = doc.add_table(rows=5, cols=3)
     for i, texto in enumerate(["Modalidad de grado", "Duración o condición", "Requisito de aprobación"]):
         tabla.rows[0].cells[i].text = texto
@@ -320,7 +366,7 @@ def crear_docx_practicas_y_grado() -> Path:
         for col, valor in enumerate(fila):
             tabla.rows[idx].cells[col].text = valor
 
-    doc.add_heading("Requisito de Inglés y Segunda Lengua para Graduación", level=2)
+    _pagina_word(doc, "Requisito de Inglés y Segunda Lengua para Graduación")
     doc.add_paragraph(
         "Todos los estudiantes de pregrado deben certificar como mínimo el nivel B1 de inglés según el "
         "Marco Común Europeo (MCER) para obtener su título. Para los programas de Ingeniería de Datos "
@@ -328,6 +374,9 @@ def crear_docx_practicas_y_grado() -> Path:
         "El requisito puede validarse presentando una vez el examen institucional gratuito del Centro "
         "de Idiomas o entregando un certificado internacional vigente (TOEFL, IELTS o Cambridge)."
     )
+    _pagina_word(doc, "Cierre de práctica y trámite de graduación",
+        "El tutor valida el informe y registra la calificación de práctica. El estudiante adjunta la constancia de aprobación, "
+        "la certificación de idioma y el paz y salvo de biblioteca para radicar su solicitud de grado.")
     doc.save(ruta)
     return ruta
 
@@ -342,7 +391,7 @@ def crear_pdf_bienestar_y_movilidad() -> Path:
                 [
                     "1. Atención psicológica y salud mental: Todos los estudiantes matriculados tienen "
                     "derecho a acompañamiento psicológico gratuito hasta por ocho (8) sesiones por semestre. "
-                    "Las citas se agendan escribiendo a bienestar@unimulticampus.edu.co o en la enfermería de cada campus.",
+                    "Las citas se agendan escribiendo a bienestar@unicomfacauca.example o en la enfermería de cada campus.",
                     "2. Deporte, cultura y estímulos: El acceso al gimnasio universitario y a las selecciones "
                     "deportivas y grupos culturales es gratuito. Los estudiantes que representen oficialmente "
                     "a la universidad en torneos regionales o nacionales reciben un estímulo del 5% de descuento "
@@ -355,17 +404,33 @@ def crear_pdf_bienestar_y_movilidad() -> Path:
             (
                 "Programa de Movilidad Académica e Intercambios Internacionales",
                 [
-                    "1. Convenios internacionales vigentes: La Universidad Multicampus tiene acuerdos activos "
+                    "1. Convenios internacionales vigentes: La Unicomfacauca Popayán tiene acuerdos activos "
                     "de intercambio presencial de uno o dos semestres con universidades aliadas en España, "
                     "México, Chile y Alemania.",
                     "2. Requisitos de postulación a intercambio: Haber cursado y aprobado al menos cuatro (4) "
                     "semestres del programa académico, mantener un promedio acumulado mínimo de 4.0 sobre 5.0 "
                     "y no tener sanciones disciplinarias vigentes.",
                     "3. Condiciones financieras del intercambio: El estudiante paga únicamente su matrícula "
-                    "ordinaria en la Universidad Multicampus y queda totalmente exento de pagar matrícula en "
+                    "ordinaria en la Unicomfacauca Popayán y queda totalmente exento de pagar matrícula en "
                     "la universidad extranjera de destino.",
                 ],
             ),
+            ("Ruta de acompañamiento psicológico", [
+                "Solicite valoración inicial por el canal de Bienestar del portal estudiantil. En la primera cita se acuerdan "
+                "los objetivos de seguimiento y se asignan las siguientes sesiones. Es posible solicitar un cambio de horario.",
+            ]),
+            ("Participación en deporte y cultura", [
+                "La oficina de Bienestar publica las inscripciones al inicio de cada semestre. El estudiante confirma su horario de "
+                "entrenamiento con el entrenador. Para tramitar el estímulo, Bienestar certifica la representación de la institución.",
+            ]),
+            ("Postulación al bono de alimentación", [
+                "La convocatoria se publica en el portal. Presente la constancia de estrato y verifique que su matrícula esté activa. "
+                "La oficina de Bienestar confirma la activación del subsidio y las cafeterías habilitadas.",
+            ]),
+            ("Preparación de un intercambio", [
+                "Antes de viajar, acuerde con la coordinación qué asignaturas se reconocerán al regreso. El estudiante prepara un "
+                "plan de estudios, seguro internacional y presupuesto para viaje y alojamiento.",
+            ]),
         ],
     )
 
@@ -386,7 +451,7 @@ def crear_pdf_escaneado_circular_019() -> Path:
     d.text((130, 175), "Horarios de Atención, Biblioteca y Tarifas de Parqueadero Estudiantil 2027", fill=(130, 25, 25), font=f_sub)
     d.line([(130, 230), (1520, 230)], fill=(40, 40, 40), width=3)
 
-    d.text((130, 270), "1. HORARIOS DE CAMPUS Y BIBLIOTECA GENERAL (2027)", fill=(20, 45, 95), font=f_sub)
+    d.text((130, 270), "1. HORARIOS DE CAMPUS Y BIBLIOTECA EN POPAYÁN (2027)", fill=(20, 45, 95), font=f_sub)
     horarios = [
         "- Lunes a viernes: 6:30 a.m. a 9:30 p.m. (jornada continua).",
         "- Sábados: 7:00 a.m. a 4:00 p.m.",
@@ -416,6 +481,7 @@ def crear_pdf_escaneado_circular_019() -> Path:
         d.line([(120, y + 46), (1520, y + 46)], fill=(190, 190, 190), width=1)
         y += 66
 
+    d.text((130, 1130), "Aplica a Sede Principal Centro, Campus Norte y Edificio de Ingenierías.", fill=(40, 40, 40), font=f_texto)
     d.text((130, 1060), "Nota: Para usar el biciparqueadero gratuito basta registrar el candado en portería.", fill=(40, 40, 40), font=f_texto)
 
     d.rectangle([1010, 1920, 1510, 2110], outline=(150, 30, 30), width=4)
@@ -423,6 +489,7 @@ def crear_pdf_escaneado_circular_019() -> Path:
     d.text((1045, 2000), "DIRECCIÓN ADMINISTRATIVA", fill=(150, 30, 30), font=f_sello)
     d.text((1045, 2045), "VIGENCIA 2027", fill=(150, 30, 30), font=f_sello)
 
+    d.text((130, 2200), AVISO, fill=(60, 60, 70), font=f_texto)
     img = img.rotate(0.4, resample=Image.Resampling.BICUBIC, fillcolor=(245, 243, 236))
     img.save(ruta, "PDF", resolution=150.0)
     return ruta
@@ -430,21 +497,21 @@ def crear_pdf_escaneado_circular_019() -> Path:
 
 def crear_docx_soporte_ti() -> Path:
     ruta = CARPETA / "Guia_Soporte_TI_Plataforma_LMS_y_Carne.docx"
-    doc = Document()
+    doc = _nuevo_word()
     doc.add_heading("Guía de Soporte TI, Correo Institucional, Canvas LMS y Carné Digital", level=1)
     doc.add_paragraph(
-        "Instructivo tecnológico para estudiantes nuevos y antiguos de la Universidad Multicampus."
+        "Instructivo tecnológico para estudiantes nuevos y antiguos de la Unicomfacauca Popayán."
     )
 
     doc.add_heading("Activación de Correo Institucional y Campus Virtual (Canvas LMS)", level=2)
     doc.add_paragraph(
-        "El correo institucional con dominio @estudiante.unimulticampus.edu.co y el acceso a la "
+        "El correo institucional con dominio @estudiante.unicomfacauca.example y el acceso a la "
         "plataforma de clases Canvas LMS se activan automáticamente 24 horas después de que el pago "
         "de la matrícula queda legalizado en el sistema financiero. El ingreso inicial se realiza con "
-        "el número de documento como contraseña temporal."
+        "una contraseña temporal entregada en el portal de ingreso."
     )
 
-    doc.add_heading("Beneficios Tecnológicos Gratuitos para Estudiantes", level=2)
+    _pagina_word(doc, "Beneficios Tecnológicos Gratuitos para Estudiantes")
     doc.add_paragraph(
         "Con la cuenta institucional activa, cada estudiante recibe sin costo adicional: licencia "
         "oficial de Microsoft 365 (Word, Excel, PowerPoint y Teams), verificación para el paquete "
@@ -456,9 +523,9 @@ def crear_docx_soporte_ti() -> Path:
     for i, texto in enumerate(["Servicio TI", "Canal oficial", "Tiempo de respuesta"]):
         tabla.rows[0].cells[i].text = texto
     filas = [
-        ("Restablecer contraseña", "Portal cuenta.unimulticampus.edu.co", "Inmediato (autoservicio)"),
-        ("Soporte técnico y Canvas LMS", "soporte.ti@unimulticampus.edu.co", "Máximo 2 horas hábiles"),
-        ("Carné estudiantil digital", "App UniMulticampus (iOS y Android)", "Descarga gratuita e inmediata"),
+        ("Restablecer contraseña", "Portal cuenta.unicomfacauca.example", "Inmediato (autoservicio)"),
+        ("Soporte técnico y Canvas LMS", "soporte.ti@unicomfacauca.example", "Máximo 2 horas hábiles"),
+        ("Carné estudiantil digital", "App Unicomfacauca (iOS y Android)", "Descarga gratuita e inmediata"),
     ]
     for idx, fila in enumerate(filas, start=1):
         for col, valor in enumerate(fila):
@@ -468,9 +535,66 @@ def crear_docx_soporte_ti() -> Path:
     return ruta
 
 
+PERFILES = {
+    1: "Diseño de flujos de datos, aprendizaje automático y soluciones responsables de inteligencia artificial.",
+    2: "Desarrollo de software, administración de sistemas y diseño de soluciones informáticas para organizaciones.",
+    3: "Optimización de procesos, logística, calidad y mejora de sistemas productivos.",
+    4: "Gestión de organizaciones, liderazgo, emprendimiento y análisis financiero.",
+    5: "Información financiera, auditoría, tributación y control de organizaciones.",
+    6: "Construcción, pruebas y despliegue de aplicaciones web y móviles.",
+    7: "Producción audiovisual, investigación periodística y comunicación para organizaciones.",
+    8: "Evaluación e intervención psicológica en contextos educativos, sociales y organizacionales.",
+    9: "Fundamentos jurídicos, solución de conflictos, litigio y análisis de políticas públicas.",
+    10: "Inteligencia de negocios, visualización y análisis para la toma de decisiones.",
+    11: "Gestión del riesgo informático, protección de infraestructura y respuesta a incidentes.",
+    12: "Modelado estadístico, ciencia de datos aplicada e investigación en analítica avanzada.",
+}
+
+
+def crear_portafolio() -> Path:
+    ruta = CARPETA / "Portafolio_Programas_y_Tarifas_2027.pdf"
+    sedes = {sede[0]: sede for sede in SEDES}
+    modalidades = {mod[0]: mod[1:] for mod in MODALIDADES}
+    tarifas = [
+        f"{pr[2]} | Matrícula semestral {PERIODO_ACTIVO[1]}: "
+        f"${valor_matricula(pr[8], PERIODO_ACTIVO[2]):,}".replace(",", ".") + " COP."
+        for pr in PROGRAMAS
+    ]
+    paginas = [
+        ("Tarifas de matrícula 2027-1 · Programas 1 a 6", tarifas[:6]),
+        ("Tarifas de matrícula 2027-1 · Programas 7 a 12", tarifas[6:]),
+    ]
+    for inicio in range(0, len(PROGRAMAS), 2):
+        fichas = []
+        for pr in PROGRAMAS[inicio:inicio + 2]:
+            ubicaciones = [
+                f"{sedes[sede][2]} ({' · '.join(modalidades[modalidad])})"
+                for sede, modalidad in OFERTA_BASE[pr[0]]
+            ]
+            fichas.extend([
+                f"{pr[2]} | {pr[1]} simulado | {pr[4]} | {pr[5]} créditos | {pr[6]} semestres.",
+                f"Facultad: {pr[3]}. Perfil: {PERFILES[pr[0]]}",
+                f"Oferta 2027-1: {'; '.join(ubicaciones)}.",
+            ])
+        paginas.append((f"Fichas académicas · Programas {inicio + 1} y {inicio + 2}", fichas))
+    paginas.extend([
+        ("Sedes y modalidades de Unicomfacauca Popayán", [
+            f"{sede[2]} ({sede[1]}): {sede[5]}." for sede in SEDES
+        ]),
+        ("Cómo consultar el portafolio y las tarifas", [
+            "La matrícula de referencia corresponde a un semestre completo. Consulte las dos primeras páginas para encontrar "
+            "la tarifa base de su programa en 2027-1 y las fichas para confirmar sede, jornada y modalidad.",
+            "Para comparar programas, identifique el nivel de formación, los créditos y el perfil de egreso. "
+            "Las tarifas y los códigos SNIES de este catálogo se crearon para una simulación académica.",
+        ]),
+    ])
+    return _dibujar_pdf_digital(ruta, paginas)
+
+
 def generar_todos() -> list[Path]:
-    CARPETA.mkdir(exist_ok=True)
+    CARPETA.mkdir(parents=True, exist_ok=True)
     return [
+        crear_portafolio(),
         crear_docx_reglamento(),
         crear_pdf_guia_financiera(),
         crear_pdf_escaneado_resolucion(),
@@ -485,5 +609,18 @@ def generar_todos() -> list[Path]:
 if __name__ == "__main__":
     archivos = generar_todos()
     print(f"Corpus universitario generado en '{CARPETA}/' ({len(archivos)} documentos):")
-    for a in archivos:
-        print(f"  - {a.name:62s} ({a.stat().st_size / 1024:.1f} KB)")
+    paginas_digitales = 0
+    for archivo in archivos:
+        match archivo.suffix:
+            case ".pdf":
+                paginas = PdfReader(archivo).pages
+                seleccionables = sum(bool((pagina.extract_text() or "").strip()) for pagina in paginas)
+                paginas_digitales += seleccionables
+                detalle = f"{len(paginas)} páginas PDF ({seleccionables} seleccionables)"
+            case ".docx":
+                saltos = Document(archivo)._element.xpath(".//w:br[@w:type='page']")
+                detalle = f"{1 + len(saltos)} páginas Word estimadas por saltos explícitos"
+            case _:
+                detalle = "1 imagen"
+        print(f"  - {archivo.name}: {detalle}")
+    print(f"Total de páginas PDF con texto seleccionable: {paginas_digitales}")

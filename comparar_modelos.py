@@ -11,7 +11,7 @@ from config import MODELOS_PARA_COMPARAR
 from rag.responder import responder
 
 PREGUNTA = (
-    "¿Cuánto cuesta el semestre de Ingeniería de Datos en Cali y hasta qué fecha "
+    "¿Cuánto cuesta el semestre de Ingeniería de Datos en Popayán y hasta qué fecha "
     "hay plazo de matrícula ordinaria en 2027-1 según la Resolución 042?"
 )
 

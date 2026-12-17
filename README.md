@@ -1,158 +1,131 @@
-# UniBot: Asistente Universitario Híbrido (RAG + Escaneados OCR + Data Warehouse)
+# UniBot 🎓 — Asistente Académico Unicomfacauca (Popayán)
 
-**UniBot** es un asistente virtual universitario para **Admisiones, Registro y Analítica Académica** que combina un **Data Warehouse en PostgreSQL (Modelo Estrella)**, recuperación semántica sobre documentos digitales (**ChromaDB**), lectura de **documentos escaneados e imágenes (RapidOCR + Visión Multimodal con Gemma 3)** y un canal **Telegram endurecido en seguridad**.
+UniBot responde en Telegram preguntas sobre programas, tarifas, admisiones, prácticas, bienestar y servicios del campus. El escenario académico de 2027-1 usa **documentos y datos sintéticos** creados por el proyecto. Las tarifas, sedes, códigos SNIES, fechas y resoluciones son material de demostración.
 
-Todo el procesamiento de lenguaje y embeddings corre localmente con **Ollama** (`gemma3:4b` + `embeddinggemma`), sin costos por token.
+## Documentos y fuentes
 
-> **Documentación adicional del proyecto:**
-> - [GUIA_USO_Y_PREGUNTAS.md](GUIA_USO_Y_PREGUNTAS.md) — Guía paso a paso de ejecución y +25 preguntas listas para probar/sustentar.
-> - [COMPARATIVA_BASE_VS_UNIBOT.md](COMPARATIVA_BASE_VS_UNIBOT.md) — Cuadro comparativo entre la plantilla base (`asistente-superfresco`) y todas las mejoras de **UniBot**.
+La carpeta [documentos](documentos/LEEME.md) se reproduce con `generar_documentos_demo.py`. Los PDF digitales aportan **24 páginas con texto seleccionable**. Los tres Word aportan **11 páginas estimadas** según los saltos explícitos. Las tres páginas escaneadas y el afiche se procesan por separado con visión.
 
----
+| Archivo | Formato | Fuente y contenido |
+| --- | --- | --- |
+| `Portafolio_Programas_y_Tarifas_2027.pdf` | PDF digital, 10 páginas | Generador documental y [semilla del catálogo](generar_datos_sinteticos_dw.py). Doce programas, perfiles, sedes, modalidades y tarifas semestrales. |
+| `Reglamento_Admisiones_y_Homologaciones.docx` | Word, 5 páginas | Generador documental. Inscripción, transferencias, homologación, validaciones y devoluciones. |
+| `Guia_Matricula_Financiera_y_Credito.pdf` | PDF digital, 8 páginas | Generador documental. Crédito en tres cuotas, medios de pago y beneficios del escenario. El descuento electoral acumulable es una regla de la simulación, inspirada en el estímulo de la [Ley 403 de 1997](https://jurinfo.jep.gov.co/normograma/compilacion/docs/ley_0403_1997.htm). |
+| `Reglamento_Practicas_Pasantias_y_Grado.docx` | Word, 4 páginas | Generador documental. Práctica profesional, opciones de grado e inglés B1/B2. |
+| `Manual_Bienestar_Salud_y_Movilidad_Internacional.pdf` | PDF digital, 6 páginas | Generador documental. Acompañamiento psicológico, deporte, alimentación y movilidad. |
+| `Guia_Soporte_TI_Plataforma_LMS_y_Carne.docx` | Word, 2 páginas | Generador documental. Cuenta institucional, Canvas LMS, beneficios de software y carné. |
+| `Resolucion_042_Calendario_2027_escaneado.pdf` | PDF de imágenes, 2 páginas | Resolución simulada. Calendario, formulario de becas F-BEC-01 y derechos pecuniarios. |
+| `Circular_019_Parqueaderos_Biblioteca_y_Horarios_escaneado.pdf` | PDF de imagen, 1 página | Circular simulada. Horarios, servicios de biblioteca y tarifas de parqueadero. |
+| `Afiche_Convocatoria_Becas_STEM_2027.png` | PNG | Afiche simulado. Requisitos y código de convocatoria STEM. |
 
-## Arquitectura General del Agente Híbrido
+## Instalación y ejecución
 
-```mermaid
-flowchart TD
-    U["Usuario en Telegram"] -->|"Texto o Foto/PDF escaneado"| SEC["Capa de Seguridad Bot\n(Rate Limit, Tamaño, Magic Bytes, Semáforo)"]
-    SEC -->|"Si adjunta imagen/PDF"| VIS["Extractor OCR / Visión\n(pypdfium2 + RapidOCR + Gemma3 Vision)"]
-    SEC -->|"Pregunta sanitizada"| ORQ["Agente Orquestador Híbrido\n(rag/responder.py)"]
-    VIS -->|"Texto extraído delimitado"| ORQ
+Requisitos de ejecución local. Python 3.12, PostgreSQL, Ollama y un token entregado por BotFather.
 
-    ORQ -->|"Intención Analítica / Datos Exactos"| DW["Consultor OLAP Seguro\n(rag/consultas_dw.py)"]
-    ORQ -->|"Intención Normativa / Trámites"| VEC["Búsqueda Semántica\n(ChromaDB Singleton)"]
-
-    DW -->|"Rol Read-Only + Timeout 3s"| PG[("PostgreSQL 18 / Supabase / Neon\nEsquema Estrella dw.*")]
-    VEC --> CH[("ChromaDB\nDocs Digitales + Escaneados")]
-
-    PG --> CTX["Ensamblador de Contexto Seguro\n(Delimitadores XML anti Prompt-Injection)"]
-    CH --> CTX
-    CTX --> LLM["Ollama Local (gemma3:4b)"]
-    LLM -->|"Respuesta + Cita de Fuentes (DW y/o Docs)"| U
-```
-
----
-
-## Diseño del Data Warehouse (Modelo Estrella en PostgreSQL)
-
-El esquema `dw` separa la información cuantitativa y analítica de los documentos narrativos mediante un modelo estrella clásico:
-
-- **Tabla de Hechos:** `dw.fact_admision_matricula` (730 registros sintéticos generados de forma reproducible por `generar_datos_sinteticos_dw.py`).
-  - **Grano:** Periodo Académico × Programa × Sede × Modalidad × Beca/Beneficio.
-  - **Métricas:** `cupos_ofertados`, `total_inscritos`, `total_admitidos`, `total_matriculados`, `cupos_disponibles`, `valor_semestre_base_cop`, `valor_semestre_neto_cop`, `puntaje_corte_icfes`, `tasa_empleabilidad_pct`.
-- **5 Tablas de Dimensiones:**
-  1. `dw.dim_tiempo_periodo` (5 periodos: `2025-1` a `2027-1`, periodo activo `2027-1`).
-  2. `dw.dim_programa` (12 programas en 4 facultades: Pregrado, Especialización y Maestría).
-  3. `dw.dim_sede` (5 sedes: Cali, Popayán, Pasto, Bogotá y Campus Virtual).
-  4. `dw.dim_modalidad` (5 combinaciones de Presencial, Híbrida y Virtual con jornadas).
-  5. `dw.dim_beca_beneficio` (5 esquemas: Matrícula Plena, Excelencia 50%, Talento STEM 40%, Liderazgo 30%, Egresados 15%).
-- **Vista Analítica:** `dw.vw_oferta_academica` (une hechos y dimensiones para inspección rápida en Supabase, Neon o pgAdmin).
-
----
-
-## Estructura del Repositorio
-
-```text
-unibot-rag-dw/
-├── .env.example                     Plantilla de variables de entorno (sin secretos reales)
-├── config.py                        Parámetros de modelos, rutas, límites de seguridad y BD
-├── requirements.txt                 Dependencias de Python (Python 3.12)
-├── generar_datos_sinteticos_dw.py   Genera datos/02_semilla_universidad.sql (semilla fija)
-├── cargar_dw.py                     Crea el esquema estrella, carga datos y rol solo lectura
-├── generar_documentos_demo.py       Genera 8 documentos (DOCX, PDF digitales, 2 PDF escaneados y 1 PNG)
-├── indexar.py                       Extrae (digital + OCR), fragmenta, vectoriza e indexa en ChromaDB
-├── preguntar.py                     Consola interactiva (memoria corta, métricas y gráficas)
-├── bot_telegram.py                  Bot de Telegram (texto, gráficas PNG automáticas, /nuevo, /metricas y escaneados)
-├── iniciar_pg_local.sh              Utilidad opcional para PostgreSQL 18 local sin sudo (puerto 5433)
-├── tests_verificacion.py            Suite de 6 pruebas integrales (OCR, 8 docs, Estrella, Nuevos módulos, Seguridad, Híbrido)
-├── evaluar_bot.py                   Evaluación automática de calidad (10 casos con % de aciertos y latencia)
-├── GUIA_USO_Y_PREGUNTAS.md          Guía operativa completa y catálogo de +25 preguntas de prueba
-├── COMPARATIVA_BASE_VS_UNIBOT.md    Cuadro comparativo detallado frente al proyecto base
-├── ver_base.py / ver_vector.py      Inspección didáctica de ChromaDB y embeddings
-├── comparar_busquedas.py            Comparativa búsqueda literal vs. semántica
-├── comparar_modelos.py              Comparativa de modelos locales en Ollama
-├── datos/
-│   ├── 01_esquema_estrella.sql      DDL del esquema estrella dw.* + índices + vista OLAP
-│   ├── 02_semilla_universidad.sql   Datos sintéticos universitarios (730 hechos + 5 dimensiones)
-│   └── 03_rol_solo_lectura.sql      Rol de mínimo privilegio unibot_lector (SELECT únicamente)
-├── documentos/
-│   └── LEEME.md                     Guía del corpus universitario y buenas prácticas
-└── rag/
-    ├── drive.py                     Paso 0: sincronización opcional desde Google Drive
-    ├── ocr.py                       Motor RapidOCR ONNX + respaldo visual con Gemma 3
-    ├── extraer.py                   Paso 1: extracción DOCX, PDF digital y escaneados OCR
-    ├── fragmentar.py                Paso 2: chunking seguro con corte de líneas largas
-    ├── vectorizar.py                Paso 3: embeddings en Ollama (embeddinggemma)
-    ├── base_vectorial.py            Paso 4: cliente ChromaDB singleton
-    ├── consultas_dw.py              Consultor analítico parametrizado y disparador de gráficas
-    ├── graficas.py                  Generador de gráficas PNG en memoria (Matplotlib Agg)
-    ├── calculadora.py               Simulador exacto de matrícula, becas, 10% electoral y 3 cuotas
-    ├── memoria.py                   Memoria corta multi-turno por usuario con TTL
-    ├── bitacora.py                  Registro anónimo de métricas de uso (/metricas)
-    ├── seguridad.py                 Sanitización, magic bytes, zip-bomb guard, rate limit, SQL guard
-    └── responder.py                 Paso 5: orquestador híbrido (BD + ChromaDB + Calculadora + Memoria)
-```
-
----
-
-## Instalación y Ejecución Rápida
-
-### 1. Clonar y crear entorno virtual (Python 3.12)
 ```bash
-git clone https://github.com/919Vel/unibot-rag-dw.git
-cd unibot-rag-dw
-
 python3.12 -m venv .venv
-source .venv/bin/activate          # En Windows Git Bash: source .venv/Scripts/activate
-pip install -r requirements.txt
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 cp .env.example .env
-```
-
-### 2. Descargar modelos locales en Ollama
-```bash
 ollama pull embeddinggemma
 ollama pull gemma3:4b
 ```
 
-### 3. Configurar PostgreSQL (Nube gratuita o Local)
+Con Ollama en ejecución, configure `TELEGRAM_TOKEN`, `DATABASE_URL` y `DATABASE_URL_ADMIN` en `.env`. Para PostgreSQL 18 local, `./iniciar_pg_local.sh start` muestra las dos URL. En otro servidor, use una cuenta administradora para preparar el esquema y `unibot_lector` para ejecutar el bot. Configure una clave propia para el rol lector al usar un servidor remoto. El rol lee el esquema `dw` y puede insertar y consultar `public.conversaciones`. Configure `CONVERSACIONES_ANON_SALT` con un valor privado estable antes de la recolección para que el mismo usuario conserve su código durante el estudio.
 
-#### Opción A — Supabase o Neon (PostgreSQL gratuito en la nube)
-1. Crea un proyecto gratuito en **Supabase** o **Neon**.
-2. Copia la cadena de conexión PostgreSQL (`DATABASE_URL` con `?sslmode=require`; en **Supabase** usa la URI de **Session/Transaction Pooler** para evitar problemas de IPv4).
-3. Pégala en `.env` como `DATABASE_URL_ADMIN=...` y `DATABASE_URL=...`.
-4. Ejecuta la carga del modelo estrella y los 730 hechos sintéticos:
-   ```bash
-   python cargar_dw.py
-   ```
-   *(También puedes copiar y pegar directamente `datos/01_esquema_estrella.sql` y `datos/02_semilla_universidad.sql` en el **SQL Editor** de Supabase.)*
-
-#### Opción B — PostgreSQL 18 local sin `sudo` (Linux)
 ```bash
-./iniciar_pg_local.sh start
-# Copia las variables DATABASE_URL_ADMIN y DATABASE_URL que imprime en tu .env
+python generar_datos_sinteticos_dw.py
 python cargar_dw.py
-```
-
-### 4. Generar documentos universitarios (incluyendo escaneados) e indexar
-```bash
 python generar_documentos_demo.py
 python indexar.py
+python -m rag.responder "¿Cuánto cuesta al día el parqueadero de motocicleta con carné?"
+python bot_telegram.py
 ```
 
-### 5. Verificar todo y ejecutar el asistente
+`cargar_dw.py` reconstruye las dimensiones y los hechos sintéticos y conserva los registros de `public.conversaciones`. `indexar.py` usa la carpeta local cuando `CARPETA_DRIVE` está vacía. Para activar la sincronización, configure en [config.py](config.py) el enlace público de la carpeta aprobada o proporciónelo en `.env` mediante `CARPETA_DRIVE`.
+
+## Funcionamiento
+
+```mermaid
+flowchart TD
+    D["Drive o corpus generado"] --> X["Extracción Word, PDF y PNG"]
+    X --> O["PDF escaneado y PNG · Gemma 3 4B o RapidOCR"]
+    X --> F["Fragmentación y embeddings"]
+    O --> F
+    F --> C["ChromaDB · búsqueda coseno"]
+    T["Pregunta en Telegram"] --> S{"Filtro de alcance"}
+    S -->|Consulta de otra universidad| R["Rechazo"]
+    S -->|Consulta académica| C
+    S -->|Consulta de catálogo| PG["PostgreSQL · esquema estrella dw"]
+    C --> M["Ollama · respuesta con cita o rechazo"]
+    PG --> M
+    R --> B["Respuesta en Telegram"]
+    M --> B
+    R --> L["PostgreSQL · conversaciones con código anónimo"]
+    M --> L
+```
+
+El índice conserva la procedencia, el motor de OCR y la ubicación del fragmento. Cada respuesta documentada cita la fuente que el modelo identifica como principal. Los indicadores de la oferta analítica provienen del **Sistema de Admisiones y Tarifas** y comparten la semilla sintética del portafolio. La distancia guardada es la menor distancia coseno observada en ChromaDB, incluso si supera el umbral, o un valor nulo cuando no hubo búsqueda.
+
+### Ajuste de la distancia
+
+Se fijó `DISTANCIA_MAXIMA = 0.55`. En la calibración preliminar, las 12 preguntas documentales tuvieron su primera coincidencia entre 0.24 y 0.52 con fragmentos de 1000 caracteres. El pasaje de bus a Popayán obtuvo 0.56, la receta de sancocho 0.68 y el Mundial de Fútbol 0.88. El umbral elimina esos cruces por similitud y el filtro de institución descarta por separado las preguntas sobre otra universidad, aunque su texto sea similar al portafolio.
+
+## Resultados
+
 ```bash
-python tests_verificacion.py   # Ejecuta las 5 pruebas (OCR, RAG, OLAP, Seguridad, Híbrido)
-python preguntar.py            # Probar en consola
-python bot_telegram.py         # Ejecutar bot en Telegram (requiere TELEGRAM_TOKEN en .env)
+python evaluar_rubrica.py
+python tests_verificacion.py
+python consultar_conversaciones.py
 ```
 
----
+| Configuración | Tamaño (caracteres) | Documentos encontrados | Correctas | Parciales | Incorrectas | Rechazos | Tiempo promedio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 650 | 12/12 | 10 | 2 | 0 | 3/3 | 5.78 s |
+| B | 1000 | 12/12 | 10 | 2 | 0 | 3/3 | 5.00 s |
 
-## Controles de Seguridad Implementados
+Se dejó **1000 caracteres** como valor predeterminado. Ambas configuraciones empataron en calidad y la de 1000 promedió 5,00 s frente a 5,78 s.
 
-1. **Mínimo privilegio en PostgreSQL (`unibot_lector`):** permisos restringidos a `SELECT` sobre `dw.*`, transacciones forzadas a `READ ONLY` y `statement_timeout = 3000ms` por sesión.
-2. **Guardia SQL y consultas parametrizadas (`rag/seguridad.py` + `rag/consultas_dw.py`):** parámetros enlazados (`%s`), lista blanca de tablas `dw.*`, bloqueo de múltiples sentencias (`;`), comentarios (`--`, `/*`), DML/DDL y catálogos del sistema (`pg_catalog`, `information_schema`), más `LIMIT` forzado.
-3. **Defensa contra *Prompt Injection* indirecto:** todo texto proveniente de la BD, ChromaDB o escaneados OCR se envuelve en delimitadores XML `<datos_recuperados>` neutralizando etiquetas de cierre internas.
-4. **Validación estricta de archivos:** tamaño máximo, comprobación de *magic bytes* reales (PDF, PNG, JPG, DOCX) y control contra *zip-bombs* en `.docx`.
-5. **Protección DoS en Telegram:** `LimitadorTasa` por `user_id` (6 mensajes/minuto) y `asyncio.Semaphore(2)` para acotar llamadas simultáneas a Ollama.
-6. **Redacción de secretos en logs:** cualquier contraseña dentro de URLs `postgresql://` se oculta automáticamente antes de escribir en consola o `logs/unibot.log`.
+La [evaluación completa](evaluacion/resultados.md) incluye las 30 respuestas del experimento y la justificación del tamaño elegido. Las pruebas de evaluación no escriben en `public.conversaciones`.
+
+### Consultas de conversaciones
+
+El bot avisa que registra las preguntas con un código derivado del ID de Telegram y un valor secreto de configuración. Conserva pregunta, respuesta, cita principal, distancia, estado y duración. PostgreSQL calcula el día con la zona **America/Bogota**. Las consultas y el esquema están en [sql](sql).
+
+Verificación controlada con cuatro preguntas de prueba el 17 de diciembre de 2026. Se ejecutaron las tres consultas en una transacción revertida. La tabla quedó con **0 filas** al terminar.
+
+| Documento citado | Veces |
+| --- | ---: |
+| `Circular_019_Parqueaderos_Biblioteca_y_Horarios_escaneado.pdf` | 2 |
+| `Resolucion_042_Calendario_2027_escaneado.pdf` | 1 |
+
+La Circular 019 fue la fuente principal más citada en la prueba.
+
+| Día en Bogotá | Total | Sin respuesta | Porcentaje |
+| --- | ---: | ---: | ---: |
+| 2026-12-17 | 4 | 1 | 25,00 % |
+
+Una de las cuatro preguntas quedó sin respuesta ese día en la prueba.
+
+| Pregunta sin respuesta | Motivo |
+| --- | --- |
+| ¿Cuánto cuesta Ingeniería Civil en Unicauca? | El asistente rechazó una consulta sobre otra institución. |
+
+La consulta de preguntas sin respuesta conserva el texto y la hora local para revisar los rechazos.
+
+La entrega requiere al menos 30 preguntas reales hechas por cinco personas o más. Después de recolectarlas, `python consultar_conversaciones.py` imprime las tres tablas Markdown para publicar resultados revisados por el equipo.
+
+## Limitaciones
+
+- El asistente cubre el corpus sintético de Popayán. Las cifras históricas, los datos de cupos y las variantes de sede son parte del ejercicio.
+- Gemma 3 puede transcribir mal una cifra en una imagen borrosa o confundir una fila de una tabla. Telegram muestra la fuente para verificar el dato.
+- La distancia coseno y el filtro de instituciones pueden dejar pasar similitudes accidentales o excluir paráfrasis. El modelo puede devolver un rechazo si los fragmentos disponibles son insuficientes.
+- En la evaluación, la tarifa de Ingeniería de Sistemas se respondió con la cifra correcta y una cita del catálogo SQL. La respuesta sobre el descuento electoral identificó el porcentaje, pero confundió el beneficio con el que se acumula.
+- El código de persona es un seudónimo estable. El texto libre puede incluir datos que el participante escriba, por lo que el saludo pide evitar información personal.
+
+## Enlaces de entrega
+
+- **Google Drive público** · Pendiente de cargar los nueve documentos y agregar el enlace aquí y en `CARPETA_DRIVE`.
+- **Video del equipo** · Pendiente de agregar el enlace. Duración máxima de cinco minutos. Debe incluir una respuesta de Telegram con fuente, un rechazo, la tabla A/B, las tres consultas SQL y una pregunta exclusiva de la Resolución 042 escaneada.
+
+Los tres integrantes registran sus propios commits. Si el repositorio es privado, el equipo da acceso a Esteban Ordoñez.

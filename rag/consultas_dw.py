@@ -9,7 +9,7 @@ Combina:
   - Generación automática de gráficas PNG (en memoria) cuando la consulta compara
     2 o más programas, becas, sedes, facultades o periodos.
 
-Prueba:  python -m rag.consultas_dw "¿Cuánto cuesta Ingeniería de Datos en Cali?"
+Prueba:  python -m rag.consultas_dw "¿Cuánto cuesta Ingeniería de Datos en Popayán?"
 """
 import re
 import sys
@@ -23,24 +23,31 @@ from rag.graficas import (
     generar_grafica_precios,
     generar_grafica_resumen,
 )
-from rag.seguridad import obtener_logger, redactar_secretos, validar_sql_solo_lectura
+from rag.seguridad import detectar_otra_universidad, obtener_logger, redactar_secretos, validar_sql_solo_lectura
 
 logger = obtener_logger("consultas_dw")
 
 FUENTE_AMIGABLE_BD = "Sistema de Admisiones y Tarifas"
 
-PALABRAS_DW = {
+ANCLAS_DW = {
+    "matricula", "semestre", "pregrado", "pregrados", "posgrado", "posgrados",
+    "especializacion", "especializaciones", "maestria", "maestrias", "carrera", "carreras",
+    "programa", "programas", "facultad", "facultades", "inscritos", "admitidos",
+    "matriculados", "cupos", "icfes", "empleabilidad", "snies", "creditos", "beca", "becas",
+}
+TRAMITES_DOCUMENTALES = {
+    "afiche", "almuerzo", "bienestar", "biblioteca", "calendarizacion", "calendario", "canvas", "carne",
+    "certificado", "clases", "correo", "devolucion", "fecha", "fechas", "formulario", "grado",
+    "homologar", "homologacion", "idioma", "ingles", "inscripcion", "intercambio", "parqueadero",
+    "pasantia", "plazo", "practica", "practicas", "psicologica", "resolucion", "sesiones",
+    "transferencia", "tramite", "tramites", "validacion",
+}
+INTENCION_OFERTA = {
     "precio", "precios", "cuesta", "cuestan", "vale", "valen", "valor", "costo", "costos",
-    "semestre", "matricula", "arancel", "presupuesto", "barato", "economico", "economica",
-    "cupo", "cupos", "disponible", "disponibles", "inscritos", "admitidos", "matriculados",
-    "estadistica", "estadisticas", "total", "totales", "promedio", "resumen", "comparar",
-    "compara", "grafica", "grafico", "cuadro", "cuantos", "cuantas", "cuanto", "oferta",
-    "programa", "programas", "carrera", "carreras", "pregrado", "posgrado", "posgrados",
-    "maestria", "maestrias", "especializacion", "especializaciones", "facultad", "facultades",
-    "sede", "sedes", "campus", "ciudad", "cali", "popayan", "pasto", "bogota", "virtual",
-    "virtuales", "hibrida", "presencial", "nocturna", "diurna", "icfes", "puntaje",
-    "empleabilidad", "creditos", "snies", "beca", "becas", "descuento", "descuentos",
-    "beneficio", "excelencia", "liderazgo", "stem", "cuota", "cuotas", "simula", "simular",
+    "matricula", "cupo", "cupos", "oferta", "cuota", "cuotas", "creditos", "snies",
+    "icfes", "empleabilidad", "catalogo", "tarifa", "tarifas", "carrera", "carreras",
+    "programa", "programas", "pregrado", "pregrados", "posgrado", "posgrados",
+    "especializaciones", "maestrias", "beca", "becas", "simula", "simular",
 }
 
 PALABRAS_VISUAL = {
@@ -49,34 +56,30 @@ PALABRAS_VISUAL = {
     "pregrados", "maestrias", "especializaciones", "sedes", "facultades", "historico",
 }
 
-CIUDADES_MAP = {
-    "cali": "Cali",
-    "popayan": "Popayán",
-    "pasto": "Pasto",
-    "bogota": "Bogotá",
-    "virtual": "Virtual",
-}
+CIUDADES_MAP = {"popayan": "Popayán"}
+SEDES_MAP = {"centro": "POP_CENTRO", "norte": "POP_NORTE", "ingenierias": "POP_TECH"}
 
 FACULTADES_MAP = {
     "ingenieria": "Ingeniería y Tecnología",
     "tecnologia": "Ingeniería y Tecnología",
     "economicas": "Ciencias Económicas y Administrativas",
     "administrativas": "Ciencias Económicas y Administrativas",
-    "salud": "Ciencias de la Salud",
     "humanidades": "Humanidades y Ciencias Sociales",
     "sociales": "Humanidades y Ciencias Sociales",
 }
 
 PROGRAMA_CLAVES = [
     ("ciencia de datos", "Ciencia de Datos"),
-    ("datos", "Datos"),
-    ("inteligencia artificial", "Datos"),
+    ("ingenieria de datos", "Ingeniería de Datos"),
+    ("datos e ia", "Ingeniería de Datos"),
+    ("inteligencia artificial", "Ingeniería de Datos"),
     ("sistemas", "Sistemas"),
     ("industrial", "Industrial"),
     ("administracion", "Administración"),
     ("contaduria", "Contaduría"),
-    ("medicina", "Medicina"),
-    ("enfermeria", "Enfermería"),
+    ("desarrollo de software", "Desarrollo de Software"),
+    ("comunicacion social", "Comunicación Social"),
+    ("periodismo", "Comunicación Social"),
     ("psicologia", "Psicología"),
     ("derecho", "Derecho"),
     ("analitica", "Analítica"),
@@ -114,7 +117,7 @@ def ejecutar_sql_seguro(sql: str, params: tuple = ()) -> list[dict]:
             connect_timeout=4,
             prepare_threshold=None,
         ) as conn:
-            conn.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
+            conn.execute("SET TRANSACTION READ ONLY")
             with conn.cursor() as cur:
                 cur.execute(f"SET LOCAL statement_timeout = {int(SQL_TIMEOUT_MS)}")
                 cur.execute(sql_validado, params)
@@ -157,7 +160,8 @@ def _extraer_filtros(pregunta: str) -> dict:
     )
 
     ciudades = [valor for clave, valor in CIUDADES_MAP.items() if clave in palabras]
-    facultades = list({valor for clave, valor in FACULTADES_MAP.items() if clave in palabras})
+    sedes = [valor for clave, valor in SEDES_MAP.items() if clave in palabras]
+    facultades = sorted({valor for clave, valor in FACULTADES_MAP.items() if clave in palabras})
 
     niveles = []
     if "pregrado" in palabras or "pregrados" in palabras:
@@ -168,6 +172,8 @@ def _extraer_filtros(pregunta: str) -> dict:
         niveles.append("Maestría")
     if "posgrado" in palabras or "posgrados" in palabras:
         niveles.extend(["Especialización", "Maestría"])
+    if palabras & {"tecnologia", "tecnologias"} and "desarrollo" in palabras:
+        niveles.append("Tecnología")
     niveles = list(dict.fromkeys(niveles))
 
     modalidades = []
@@ -191,7 +197,9 @@ def _extraer_filtros(pregunta: str) -> dict:
         if re.search(rf"\b{re.escape(clave)}\b", norm) and valor not in programas:
             programas.append(valor)
 
-    becas = list({cod for clave, cod in BECAS_MAP.items() if clave in palabras})
+    if programas:
+        facultades = []
+    becas = sorted({cod for clave, cod in BECAS_MAP.items() if clave in palabras})
     pide_becas = bool({"beca", "becas", "descuento", "descuentos", "beneficio"} & palabras) or bool(becas)
     presupuesto_max = _extraer_presupuesto_max(norm)
 
@@ -215,6 +223,7 @@ def _extraer_filtros(pregunta: str) -> dict:
         "periodo": periodo,
         "es_historico": es_historico,
         "ciudades": ciudades,
+        "sedes": sedes,
         "facultades": facultades,
         "niveles": niveles,
         "modalidades": modalidades,
@@ -246,6 +255,9 @@ def _consultar_olap_agregado(filtros: dict) -> tuple[str, list[dict], str, str]:
     elif grupo != "periodo":
         condiciones.append("p.es_periodo_activo = TRUE")
 
+    if filtros["sedes"]:
+        condiciones.append("s.codigo_sede = ANY(%s)")
+        params.append(filtros["sedes"])
     if filtros["ciudades"] and grupo != "sede":
         condiciones.append("s.ciudad = ANY(%s)")
         params.append(filtros["ciudades"])
@@ -327,7 +339,7 @@ def _consultar_becas(filtros: dict) -> tuple[str, list[dict]]:
     if not filas:
         return "", []
 
-    lineas = ["CATÁLOGO OFICIAL DE BECAS Y BENEFICIOS (Periodo 2027-1):"]
+    lineas = ["CATÁLOGO DE BECAS Y BENEFICIOS DE DEMOSTRACIÓN (Periodo 2027-1):"]
     for r in filas:
         lineas.append(
             f"- {r['nombre_beca']} ({r['codigo_beca']}): descuento del {r['porcentaje_descuento']:.0f}% | "
@@ -354,6 +366,9 @@ def _consultar_oferta_detallada(filtros: dict) -> tuple[str, list[dict]]:
     else:
         condiciones.append("b.codigo_beca = 'PLENA'")
 
+    if filtros["sedes"]:
+        condiciones.append("s.codigo_sede = ANY(%s)")
+        params.append(filtros["sedes"])
     if filtros["ciudades"]:
         condiciones.append("s.ciudad = ANY(%s)")
         params.append(filtros["ciudades"])
@@ -414,7 +429,7 @@ def _consultar_oferta_detallada(filtros: dict) -> tuple[str, list[dict]]:
     if not filas:
         return "", []
 
-    lineas = ["OFERTA ACADÉMICA Y TARIFAS OFICIALES:"]
+    lineas = ["OFERTA ACADÉMICA Y TARIFAS DE DEMOSTRACIÓN:"]
     for r in filas:
         acred = "Acreditado Alta Calidad" if r["acreditado_alta_calidad"] else "Registro Calificado"
         beca_info = (
@@ -442,16 +457,27 @@ def consultar_dw_detallado(pregunta: str) -> dict:
         "filas_oferta": [],
         "filas_becas": [],
         "imagen_png": None,
+        "consulta_presupuesto": False,
     }
-    if not DATABASE_URL:
+    if not DATABASE_URL or detectar_otra_universidad(pregunta):
         return vacio
 
     filtros = _extraer_filtros(pregunta)
-    tiene_senal_dw = bool(PALABRAS_DW & filtros["palabras"]) or bool(
-        filtros["programas"] or filtros["ciudades"] or filtros["facultades"] or filtros["presupuesto_max"]
-    )
-    if not tiene_senal_dw:
+    palabras = filtros["palabras"]
+    if not (ANCLAS_DW & palabras or filtros["programas"]):
         return vacio
+    terminos_tramite = TRAMITES_DOCUMENTALES & palabras
+    if filtros["programas"] and "electoral" in palabras:
+        terminos_tramite -= {"certificado"}
+    pide_porcentaje_beca = bool(filtros["becas"] and palabras & {"porcentaje", "descuento", "cubre"})
+    solo_becas = bool(terminos_tramite and pide_porcentaje_beca)
+    if terminos_tramite and not solo_becas:
+        return vacio
+    if not filtros["programas"] and palabras & {"credito", "creditos", "cuota", "cuotas"} and (
+        "directo" in palabras or "fraccionado" in palabras
+    ):
+        return vacio
+    vacio["consulta_presupuesto"] = filtros["presupuesto_max"] is not None
 
     bloques: list[str] = []
     filas_olap: list[dict] = []
@@ -472,32 +498,9 @@ def consultar_dw_detallado(pregunta: str) -> dict:
             if imagen_png is None and len(filas_becas) >= 2:
                 imagen_png = generar_grafica_becas(filas_becas)
 
-    es_tramite_documental = bool(
-        {"practica", "practicas", "ingles", "pasantia", "parqueadero", "biblioteca", "homologar", "homologacion", "canvas", "correo"}
-        & filtros["palabras"]
-    )
-    pide_metricas_oferta = bool(
-        {"precio", "precios", "cuesta", "cuestan", "valor", "costo", "costos", "semestre", "matricula", "cupo", "cupos", "beca", "becas", "oferta", "cuota", "cuotas"}
-        & filtros["palabras"]
-    )
-    if es_tramite_documental and not pide_metricas_oferta and not filtros["agrupacion"] and filtros["presupuesto_max"] is None:
-        return vacio
-
-    tiene_filtro_especifico = any([
-        filtros["programas"],
-        filtros["ciudades"],
-        filtros["facultades"],
-        filtros["niveles"],
-        filtros["modalidades"],
-        filtros["jornadas"],
-        filtros["presupuesto_max"] is not None,
-    ])
-    pide_catalogo_general = bool(
-        {"oferta", "carrera", "carreras", "programa", "programas", "matricula", "semestre", "cupo", "cupos"}
-        & filtros["palabras"]
-    )
-    # Evita consultas genéricas de tarifas ante preguntas documentales ("parqueadero", "derechos de grado", "práctica")
-    if tiene_filtro_especifico or (pide_catalogo_general and not bloques):
+    if not solo_becas and (not bloques or filtros["programas"]) and (
+        INTENCION_OFERTA & palabras or filtros["presupuesto_max"] is not None
+    ):
         res_oferta, filas_oferta = _consultar_oferta_detallada(filtros)
         if res_oferta:
             bloques.append(res_oferta)
@@ -506,7 +509,7 @@ def consultar_dw_detallado(pregunta: str) -> dict:
                 and (
                     filtros["presupuesto_max"] is not None
                     or bool(PALABRAS_VISUAL & filtros["palabras"])
-                    or len(filtros["ciudades"]) != 1
+                    or len({fila["nombre_programa"] for fila in filas_oferta}) > 1
                 )
             )
             if imagen_png is None and es_comparativa:
@@ -527,6 +530,7 @@ def consultar_dw_detallado(pregunta: str) -> dict:
         "filas_oferta": filas_oferta,
         "filas_becas": filas_becas,
         "imagen_png": imagen_png,
+        "consulta_presupuesto": vacio["consulta_presupuesto"],
     }
 
 
@@ -537,7 +541,7 @@ def consultar_dw(pregunta: str) -> tuple[str, list[str]]:
 
 
 if __name__ == "__main__":
-    pregunta = sys.argv[1] if len(sys.argv) > 1 else "¿Cuánto cuesta Ingeniería de Datos en Cali?"
+    pregunta = sys.argv[1] if len(sys.argv) > 1 else "¿Cuánto cuesta Ingeniería de Datos en Popayán?"
     res = consultar_dw_detallado(pregunta)
     print(f"\nPregunta: {pregunta}\n")
     print(res["texto"] or "Sin resultados en el sistema para esta pregunta.")

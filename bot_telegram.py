@@ -17,6 +17,7 @@ import io
 from pathlib import Path
 import re
 import tempfile
+import time
 import unicodedata
 
 from telegram import ReplyKeyboardMarkup, Update
@@ -25,26 +26,31 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from config import MAX_ARCHIVO_CHAT_MB, MAX_CONCURRENCIA_LLM, TELEGRAM_TOKEN
 from rag.bitacora import resumen_metricas
+from rag.conversaciones_pg import guardar_conversacion
 from rag.extraer import extraer_archivo_temporal
 from rag.memoria import MEMORIA
-from rag.responder import responder_completo
-from rag.seguridad import LimitadorTasa, obtener_logger, validar_archivo
+from rag.responder import OTRA_UNIVERSIDAD, responder_completo
+from rag.seguridad import LimitadorTasa, detectar_otra_universidad, obtener_logger, validar_archivo
 
 logger = obtener_logger("telegram")
 
+AVISO_REGISTRO = (
+    "Las preguntas y respuestas se guardan para evaluar UniBot con un código anónimo, "
+    "sin guardar tu nombre ni tu usuario de Telegram. Evita incluir datos personales en los mensajes."
+)
 BIENVENIDA = (
-    "¡Hola! Soy UniBot 🎓, el asistente virtual de Admisiones, Registro y Bienestar "
-    "de la Universidad Multicampus.\n\n"
-    "Puedes preguntarme sobre carreras, tarifas, cupos, becas, simulación en cuotas, "
-    "calendario 2027-1, homologaciones, prácticas, inglés, parqueaderos o bienestar. "
-    "También puedes enviarme una foto o PDF escaneado para analizarlo.\n\n"
-    "Comandos útiles: /nuevo (reiniciar conversación) · /metricas (resumen de uso)"
+    "¡Hola! Soy UniBot 🎓 — Asistente Académico Unicomfacauca (Popayán).\n\n"
+    "Esta es una demostración académica con tarifas, fechas y documentos sintéticos. "
+    "Pregúntame por programas, matrícula, becas, homologaciones, prácticas, bienestar o servicios del campus. "
+    "También puedes consultar un PDF escaneado o una foto de un documento académico.\n\n"
+    f"{AVISO_REGISTRO}\n\n"
+    "Usa /nuevo para reiniciar la conversación o /metricas para ver el resumen de uso."
 )
 
 BOTONES = ReplyKeyboardMarkup(
     [
         ["¿Qué posgrados virtuales cuestan menos de 6.500.000?", "Resumen de matriculados por facultad"],
-        ["Simula Ingeniería de Datos en Cali en 3 cuotas con Beca Excelencia", "¿Qué becas existen?"],
+        ["Simula Ingeniería de Datos e IA en Popayán en 3 cuotas con Beca Excelencia", "¿Qué becas existen?"],
         ["¿Cuáles son las fechas de matrícula 2027-1?", "¿Cuánto vale el parqueadero de moto?"],
     ],
     resize_keyboard=True,
@@ -70,7 +76,7 @@ def contestar_cortesia(texto: str) -> str | None:
     if "gracias" in palabras:
         return "¡Con gusto! 🎓 Si tienes otra consulta académica o administrativa, aquí estoy."
     if palabras & {"chao", "adios", "luego"}:
-        return "¡Hasta pronto! Éxitos en tu proceso en la Universidad Multicampus."
+        return "¡Hasta pronto! Éxitos en tu proceso en Unicomfacauca Popayán."
     return BIENVENIDA
 
 
@@ -95,7 +101,7 @@ def _formatear_fuentes(fuentes: list[str]) -> str:
     etiquetas = "\n".join(
         f"  {'📊' if 'Sistema de Admisiones' in u else '📄'} {u}" for u in unicas[:4]
     )
-    return f"\n\nFuentes consultadas:\n{etiquetas}"
+    return f"\n\nFuentes:\n{etiquetas}"
 
 
 async def _enviar_respuesta(mensaje, resultado: dict) -> None:
@@ -118,6 +124,7 @@ async def _enviar_respuesta(mensaje, resultado: dict) -> None:
 async def inicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Responde al comando /start con la bienvenida y los botones."""
     await update.message.reply_text(BIENVENIDA, reply_markup=BOTONES)
+    context.user_data["aviso_registro"] = True
 
 
 async def cmd_nuevo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -135,111 +142,110 @@ async def cmd_metricas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await update.message.reply_text(resumen_metricas(), reply_markup=BOTONES)
 
 
-async def manejar_texto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Procesa mensajes de texto con memoria corta, control de tasa y gráficas automáticas."""
-    user_id = update.effective_user.id if update.effective_user else 0
-    if not LIMITADOR.permitir(user_id):
-        await update.message.reply_text(
-            "Has enviado varias consultas muy seguidas. Espera un momento e inténtalo de nuevo.",
-            reply_markup=BOTONES,
-        )
-        return
+def _sin_respuesta(respuesta: str, inicio: float) -> dict:
+    return {
+        "respuesta": respuesta,
+        "fuentes": [],
+        "documento_citado": None,
+        "distancia": None,
+        "respondida": False,
+        "latencia_seg": time.perf_counter() - inicio,
+    }
 
-    pregunta = update.message.text or ""
+
+async def _avisar_registro(mensaje, context) -> None:
+    if not context.user_data.get("aviso_registro"):
+        await mensaje.reply_text(AVISO_REGISTRO)
+        context.user_data["aviso_registro"] = True
+
+
+async def _registrar_y_enviar(mensaje, user_id: int, pregunta: str, resultado: dict) -> None:
+    try:
+        await asyncio.to_thread(
+            guardar_conversacion, user_id, pregunta, resultado, fecha_hora=mensaje.date,
+        )
+    except Exception as error:
+        logger.error("Falló el registro PostgreSQL de una consulta (%s).", type(error).__name__)
+    await _enviar_respuesta(mensaje, resultado)
+
+
+async def manejar_texto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Procesa y registra las preguntas de texto, incluidos los rechazos."""
+    inicio = time.perf_counter()
+    mensaje = update.message
+    user_id = update.effective_user.id
+    pregunta = mensaje.text or ""
     saludo = contestar_cortesia(pregunta)
     if saludo:
-        await update.message.reply_text(saludo, reply_markup=BOTONES)
+        await mensaje.reply_text(saludo, reply_markup=BOTONES)
+        if saludo == BIENVENIDA:
+            context.user_data["aviso_registro"] = True
         return
 
-    await update.message.chat.send_action(ChatAction.TYPING)
-    try:
+    await _avisar_registro(mensaje, context)
+    if not LIMITADOR.permitir(user_id):
+        resultado = _sin_respuesta("Has enviado varias consultas muy seguidas. Espera un momento.", inicio)
+    else:
+        try:
+            await mensaje.chat.send_action(ChatAction.TYPING)
+            async with SEMAFORO_LLM:
+                resultado = await asyncio.to_thread(
+                    responder_completo, pregunta, session_id=user_id, canal="telegram"
+                )
+        except Exception as error:
+            logger.error("Error procesando una consulta de texto (%s).", type(error).__name__)
+            resultado = _sin_respuesta("Ocurrió un inconveniente temporal. Inténtalo de nuevo.", inicio)
+    await _registrar_y_enviar(mensaje, user_id, pregunta, resultado)
+
+
+async def _consultar_adjunto(mensaje, user_id: int, pregunta: str, inicio: float) -> dict:
+    if detectar_otra_universidad(pregunta):
+        return _sin_respuesta(OTRA_UNIVERSIDAD, inicio)
+    if not LIMITADOR.permitir(user_id):
+        return _sin_respuesta("Has superado el límite temporal de envíos. Espera un minuto.", inicio)
+
+    adjunto = mensaje.photo[-1] if mensaje.photo else mensaje.document
+    if (adjunto.file_size or 0) > MAX_ARCHIVO_CHAT_MB * 1024 * 1024:
+        return _sin_respuesta(f"El archivo supera el límite de {MAX_ARCHIVO_CHAT_MB:.0f} MB.", inicio)
+
+    await mensaje.chat.send_action(ChatAction.TYPING)
+    extension = ".jpg" if mensaje.photo else Path(adjunto.file_name or "").suffix.lower()
+    nombre = f"adjunto{extension}"
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ruta_local = Path(tmpdir) / nombre
+        archivo_tg = await adjunto.get_file()
+        await archivo_tg.download_to_drive(custom_path=str(ruta_local))
+        validar_archivo(ruta_local, nombre, max_mb=MAX_ARCHIVO_CHAT_MB)
         async with SEMAFORO_LLM:
+            texto = await asyncio.to_thread(extraer_archivo_temporal, ruta_local, pregunta)
+            if not texto:
+                return _sin_respuesta("No pude leer el archivo. Prueba con una imagen más nítida.", inicio)
             resultado = await asyncio.to_thread(
                 responder_completo,
                 pregunta,
+                texto_adjunto=texto,
+                nombre_adjunto=nombre,
                 session_id=user_id,
                 canal="telegram",
             )
-        await _enviar_respuesta(update.message, resultado)
-    except Exception as error:
-        logger.error("Error procesando texto de usuario %s: %s", user_id, error)
-        await update.message.reply_text(
-            "Ocurrió un inconveniente temporal al procesar tu consulta. Inténtalo de nuevo en unos segundos.",
-            reply_markup=BOTONES,
-        )
+    resultado["latencia_seg"] = time.perf_counter() - inicio
+    return resultado
 
 
 async def manejar_archivo_o_foto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Recibe una foto o documento PDF/imagen escaneado, lo valida, aplica OCR y responde."""
-    user_id = update.effective_user.id if update.effective_user else 0
-    if not LIMITADOR.permitir(user_id):
-        await update.message.reply_text(
-            "Has superado el límite temporal de envíos. Espera un minuto antes de enviar otro archivo.",
-            reply_markup=BOTONES,
-        )
-        return
-
+    inicio = time.perf_counter()
     mensaje = update.message
-    if mensaje.photo:
-        archivo_tg = await mensaje.photo[-1].get_file()
-        nombre = f"foto_{mensaje.message_id}.jpg"
-        tamano = mensaje.photo[-1].file_size or 0
-    elif mensaje.document:
-        doc = mensaje.document
-        nombre = Path(doc.file_name or f"documento_{mensaje.message_id}.pdf").name
-        tamano = doc.file_size or 0
-        archivo_tg = await doc.get_file()
-    else:
-        return
-
-    if tamano > MAX_ARCHIVO_CHAT_MB * 1024 * 1024:
-        await mensaje.reply_text(
-            f"El archivo supera el tamaño máximo permitido de {MAX_ARCHIVO_CHAT_MB:.0f} MB.",
-            reply_markup=BOTONES,
-        )
-        return
-
-    await mensaje.chat.send_action(ChatAction.TYPING)
-    pregunta = (
-        mensaje.caption.strip()
-        if mensaje.caption and mensaje.caption.strip()
-        else "Resume los datos clave de este documento escaneado y compáralos con las fechas, becas o tarifas vigentes si aplica."
-    )
-
+    user_id = update.effective_user.id
+    pregunta = (mensaje.caption or "").strip() or "Resume este documento académico de Unicomfacauca."
+    await _avisar_registro(mensaje, context)
     try:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            ruta_local = Path(tmpdir) / nombre
-            await archivo_tg.download_to_drive(custom_path=str(ruta_local))
-            validar_archivo(ruta_local, nombre, max_mb=MAX_ARCHIVO_CHAT_MB)
-
-            async with SEMAFORO_LLM:
-                texto_extraido = await asyncio.to_thread(
-                    extraer_archivo_temporal, ruta_local, pregunta
-                )
-                if not texto_extraido:
-                    await mensaje.reply_text(
-                        "No logré leer texto legible en ese archivo. Intenta enviar una foto más nítida.",
-                        reply_markup=BOTONES,
-                    )
-                    return
-                resultado = await asyncio.to_thread(
-                    responder_completo,
-                    pregunta,
-                    texto_adjunto=texto_extraido,
-                    nombre_adjunto=nombre,
-                    session_id=user_id,
-                    canal="telegram",
-                )
-
-        await _enviar_respuesta(mensaje, resultado)
-    except ValueError as err_validacion:
-        await mensaje.reply_text(f"Archivo rechazado: {err_validacion}", reply_markup=BOTONES)
+        resultado = await _consultar_adjunto(mensaje, user_id, pregunta, inicio)
+    except ValueError as error:
+        resultado = _sin_respuesta(f"Archivo rechazado: {error}", inicio)
     except Exception as error:
-        logger.error("Error procesando adjunto de usuario %s: %s", user_id, error)
-        await mensaje.reply_text(
-            "No fue posible analizar el archivo en este momento. Verifica el formato e inténtalo de nuevo.",
-            reply_markup=BOTONES,
-        )
+        logger.error("Error procesando un adjunto (%s).", type(error).__name__)
+        resultado = _sin_respuesta("No fue posible analizar el archivo en este momento.", inicio)
+    await _registrar_y_enviar(mensaje, user_id, pregunta, resultado)
 
 
 def main() -> None:
@@ -249,8 +255,9 @@ def main() -> None:
     app.add_handler(CommandHandler("start", inicio))
     app.add_handler(CommandHandler("nuevo", cmd_nuevo))
     app.add_handler(CommandHandler("metricas", cmd_metricas))
-    app.add_handler(MessageHandler(filters.PHOTO | filters.Document.ALL, manejar_archivo_o_foto))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, manejar_texto))
+    nuevos = filters.UpdateType.MESSAGE
+    app.add_handler(MessageHandler(nuevos & (filters.PHOTO | filters.Document.ALL), manejar_archivo_o_foto))
+    app.add_handler(MessageHandler(nuevos & filters.TEXT & ~filters.COMMAND, manejar_texto))
     logger.info("UniBot está en línea en Telegram. Ctrl+C para detenerlo.")
     app.run_polling()
 

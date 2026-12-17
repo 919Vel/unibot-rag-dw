@@ -82,6 +82,7 @@ def crear(bloque: dict, texto: str, numero: int) -> dict:
         "documento": bloque["documento"],
         "ubicacion": bloque["ubicacion"],
         "metodo": bloque.get("metodo", "digital"),
+        "motor_ocr": bloque.get("motor_ocr"),
         "texto": texto.strip(),
     }
 

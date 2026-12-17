@@ -22,7 +22,7 @@ CARPETA_DRIVE = os.getenv("CARPETA_DRIVE", "")
 CARPETA_DOCUMENTOS = os.getenv("CARPETA_DOCUMENTOS", "documentos")
 PIE_DE_PAGINA = os.getenv(
     "PIE_DE_PAGINA",
-    "Universidad Multicampus - Documento institucional público",
+    "Unicomfacauca Popayán - Documento institucional académico de referencia",
 )
 CARPETA_BASE = os.getenv("CARPETA_BASE", "base_vectorial")
 COLECCION = os.getenv("COLECCION", "unibot_universidad")
@@ -30,21 +30,23 @@ COLECCION = os.getenv("COLECCION", "unibot_universidad")
 # Modelos de Ollama (descargar una vez con: ollama pull <modelo>)
 MODELO_EMBEDDINGS = os.getenv("MODELO_EMBEDDINGS", "embeddinggemma")
 MODELO_LLM = os.getenv("MODELO_LLM", "gemma3:4b")
+OCR_MODO = os.getenv("OCR_MODO", "gemma3")
 MODELOS_PARA_COMPARAR = ["llama3.2:3b", "gemma3:4b", "gemma4:12b", "gemma4:26b"]
 
 # Parámetros del RAG
-TAMANO_FRAGMENTO = int(os.getenv("TAMANO_FRAGMENTO", "650"))
+TAMANO_FRAGMENTO = int(os.getenv("TAMANO_FRAGMENTO", "1000"))
 FRAGMENTOS_A_RECUPERAR = int(os.getenv("FRAGMENTOS_A_RECUPERAR", "4"))
-DISTANCIA_MAXIMA = float(os.getenv("DISTANCIA_MAXIMA", "0.65"))
+DISTANCIA_MAXIMA = float(os.getenv("DISTANCIA_MAXIMA", "0.55"))
 
 # Data Warehouse PostgreSQL (esquema estrella dw)
-# DATABASE_URL debe usar el rol de solo lectura (unibot_lector) en ejecución normal.
+# DATABASE_URL usa unibot_lector: lectura de dw e inserción en conversaciones.
 DATABASE_URL = os.getenv("DATABASE_URL")
 # DATABASE_URL_ADMIN solo se usa en cargar_dw.py para crear tablas y datos semilla.
 DATABASE_URL_ADMIN = os.getenv("DATABASE_URL_ADMIN") or DATABASE_URL
 
 # Canal de Telegram
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
+CONVERSACIONES_ANON_SALT = os.getenv("CONVERSACIONES_ANON_SALT", "unicomfacauca_unibot_2026")
 
 # Límites de seguridad y protección contra abuso / DoS
 MAX_PREGUNTA_CHARS = int(os.getenv("MAX_PREGUNTA_CHARS", "500"))
