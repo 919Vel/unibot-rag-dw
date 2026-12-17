@@ -67,6 +67,11 @@ flowchart TD
 
 El índice conserva la procedencia, el motor de OCR y la ubicación del fragmento. Cada respuesta documentada cita la fuente que el modelo identifica como principal. Los indicadores de la oferta analítica provienen del **Sistema de Admisiones y Tarifas** y comparten la semilla sintética del portafolio. La distancia guardada es la menor distancia coseno observada en ChromaDB, incluso si supera el umbral, o un valor nulo cuando no hubo búsqueda.
 
+Para ver los diagramas detallados del stack local, el modelo entidad-relación y el mapa de funciones de cada archivo, consulte la carpeta [arquitectura](arquitectura/01_stack_y_flujos.md):
+- [01_stack_y_flujos.md](arquitectura/01_stack_y_flujos.md) — Stack local, flujos de preparación y secuencia en vivo.
+- [02_modelo_datos_estrella_y_conversaciones.md](arquitectura/02_modelo_datos_estrella_y_conversaciones.md) — Modelo Estrella (`dw.*`), `public.conversaciones` y seguridad de roles.
+- [03_componentes_y_funciones.md](arquitectura/03_componentes_y_funciones.md) — Inventario de módulos, funciones e interacciones.
+
 ### Ajuste de la distancia
 
 Se fijó `DISTANCIA_MAXIMA = 0.55`. En la calibración preliminar, las 12 preguntas documentales tuvieron su primera coincidencia entre 0.24 y 0.52 con fragmentos de 1000 caracteres. El pasaje de bus a Popayán obtuvo 0.56, la receta de sancocho 0.68 y el Mundial de Fútbol 0.88. El umbral elimina esos cruces por similitud y el filtro de institución descarta por separado las preguntas sobre otra universidad, aunque su texto sea similar al portafolio.
