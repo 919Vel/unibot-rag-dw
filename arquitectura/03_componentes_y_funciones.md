@@ -6,6 +6,11 @@ Guía rápida de qué hace cada archivo del proyecto, cuáles son sus funciones 
 
 ## 3.1 Núcleo RAG, DW y Seguridad (`rag/`)
 
+![Mapa de Dependencias Internas en rag/](imagenes/06_dependencias_rag.png)
+
+<details>
+<summary>Ver código fuente Mermaid</summary>
+
 ```mermaid
 flowchart TD
     R["rag/responder.py\nresponder_completo()"] --> SEG["rag/seguridad.py\nsanitizar_pregunta()\ndetectar_otra_universidad()\nenvolver_contexto_seguro()"]
@@ -21,6 +26,8 @@ flowchart TD
     VEC --> VZ["rag/vectorizar.py\nvectorizar()"]
     VZ --> IA
 ```
+
+</details>
 
 ### Detalle por módulo en `rag/`
 

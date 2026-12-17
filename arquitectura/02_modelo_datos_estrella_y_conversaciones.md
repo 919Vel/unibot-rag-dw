@@ -9,6 +9,11 @@ La base de datos `unibot_dw` separa claramente dos esquemas según el propósito
 
 ## 2.1 Diagrama Entidad-Relación del Modelo Estrella (`dw.*`)
 
+![Diagrama Entidad-Relación del Modelo Estrella](imagenes/04_modelo_estrella_erd.png)
+
+<details>
+<summary>Ver código fuente Mermaid</summary>
+
 ```mermaid
 erDiagram
     DIM_TIEMPO_PERIODO ||--o{ FACT_ADMISION_MATRICULA : "id_periodo"
@@ -81,12 +86,19 @@ erDiagram
     }
 ```
 
+</details>
+
 - **Grano de `dw.fact_admision_matricula`:** `Periodo Académico × Programa × Sede × Modalidad × Beca/Beneficio`.
 - **Vista analítica:** `dw.vw_oferta_academica` une las 6 tablas para consultas rápidas en pgAdmin, Supabase o `psql`.
 
 ---
 
 ## 2.2 Tabla de Auditoría (`public.conversaciones`) y Consultas SQL
+
+![Flujo de Auditoría SQL en public.conversaciones](imagenes/05_auditoria_conversaciones.png)
+
+<details>
+<summary>Ver código fuente Mermaid</summary>
 
 ```mermaid
 flowchart LR
@@ -95,6 +107,8 @@ flowchart LR
     CONV -->|"sql/02_consultas.sql\nconsultar_conversaciones.py"| Q2["2. % sin respuesta por día (America/Bogota)"]
     CONV -->|"sql/02_consultas.sql\nconsultar_conversaciones.py"| Q3["3. Listado de preguntas sin respuesta"]
 ```
+
+</details>
 
 ---
 

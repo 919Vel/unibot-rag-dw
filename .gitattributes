@@ -1,3 +1,4 @@
-# Los documentos son binarios: Git no debe tocar sus saltos de línea
+# Los documentos e imágenes son binarios: Git no debe tocar sus saltos de línea
 *.pdf binary
 *.docx binary
+*.png binary

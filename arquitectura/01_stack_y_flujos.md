@@ -6,6 +6,11 @@ Este documento describe **qué tecnologías corren en tu computador**, **cómo i
 
 ## 1.1 Esquemático del Stack Tecnológico Local
 
+![Esquemático del Stack Tecnológico Local de UniBot](imagenes/01_stack_tecnologico.png)
+
+<details>
+<summary>Ver código fuente Mermaid</summary>
+
 ```mermaid
 flowchart LR
     subgraph EXT["Servicios Externos"]
@@ -41,9 +46,16 @@ flowchart LR
     NUC <-->|"SELECT en dw.* + INSERT en conversaciones"| PG
 ```
 
+</details>
+
 ---
 
 ## 1.2 Flujo de Preparación (Se corre cuando cambian datos o documentos)
+
+![Flujo de Preparación e Indexación](imagenes/02_flujo_preparacion.png)
+
+<details>
+<summary>Ver código fuente Mermaid</summary>
 
 ```mermaid
 flowchart TD
@@ -55,9 +67,16 @@ flowchart TD
     S1["generar_datos_sinteticos_dw.py\n+ scripts SQL"] -->|"python cargar_dw.py"| P1[("PostgreSQL 18\n5 Dimensiones + Fact Table\n+ Tabla conversaciones")]
 ```
 
+</details>
+
 ---
 
 ## 1.3 Flujo en Vivo (Cada vez que alguien escribe en Telegram)
+
+![Flujo en Vivo en Telegram](imagenes/03_flujo_en_vivo.png)
+
+<details>
+<summary>Ver código fuente Mermaid</summary>
 
 ```mermaid
 sequenceDiagram
@@ -91,6 +110,8 @@ sequenceDiagram
     O-->>LOG: Guarda pregunta, respuesta, cita, distancia y tiempo
     B-->>U: Envía texto (+ gráfica PNG si aplica) y fuente
 ```
+
+</details>
 
 ---
 
