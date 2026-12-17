@@ -122,7 +122,7 @@ El adaptador [rag/proveedor_ia.py](../rag/proveedor_ia.py) permite usar exactame
 | Perfil en `.env` | Embeddings (`vectorizar.py`) | LLM (`responder.py`) | OCR (`ocr.py`) | PostgreSQL |
 | --- | --- | --- | --- | --- |
 | **Local (por defecto)** | `ollama` (`embeddinggemma`) | `ollama` (`gemma3:4b`) | `gemma3:4b` (respaldo `RapidOCR`) | Local `.pgdata/` (`5433`) |
-| **VPS Opción 1 (Todo Gemini)** | `gemini` (`gemini-embedding-001`) | `gemini` (`gemini-2.5-flash`) | `gemini` (respaldo `RapidOCR`) | Supabase o Neon |
+| **VPS Opción 1 (Todo Gemini)** | `gemini` (`gemini-embedding-2`) | `gemini` (`gemini-3.5-flash-lite`) | `gemini` (respaldo `RapidOCR`) | Supabase o Neon |
 | **VPS Opción 2 (Híbrida)** | `ollama` (`embeddinggemma` local) | `groq` (`llama-3.3-70b-versatile`) | `rapidocr` (CPU local) | Supabase o Neon |
 
 ---

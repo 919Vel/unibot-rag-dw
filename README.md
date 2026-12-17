@@ -163,7 +163,7 @@ El mismo repositorio funciona tanto en local (Ollama por defecto) como desplegad
 
 1. **Base de datos en Supabase o Neon:** pegue la URI de conexión en `DATABASE_URL` y `DATABASE_URL_ADMIN` (en Supabase use el **Session Pooler** con `?sslmode=require`) y ejecute una vez `python cargar_dw.py`.
 2. **Elegir perfil de IA en `.env`:**
-   - **Opción 1 (Todo Gemini API — Free Tier, 0 MB de modelos en el VPS):** `PROVEEDOR_EMBEDDINGS=gemini`, `MODELO_EMBEDDINGS=gemini-embedding-001`, `PROVEEDOR_LLM=gemini`, `MODELO_LLM=gemini-2.5-flash`, `OCR_MODO=gemini`, `CARPETA_BASE=base_vectorial_gemini` y `GEMINI_API_KEY=...`.
+   - **Opción 1 (Todo Gemini API — Free Tier, 0 MB de modelos en el VPS):** `PROVEEDOR_EMBEDDINGS=gemini`, `MODELO_EMBEDDINGS=gemini-embedding-2`, `PROVEEDOR_LLM=gemini`, `MODELO_LLM=gemini-3.5-flash-lite` (o `gemini-3.8-flash` / `gemini-4-hydrogen`), `OCR_MODO=gemini`, `CARPETA_BASE=base_vectorial_gemini` y `GEMINI_API_KEY=...`.
    - **Opción 2 (Híbrida — Embeddings Ollama local + LLM Groq Free):** `PROVEEDOR_EMBEDDINGS=ollama`, `MODELO_EMBEDDINGS=embeddinggemma` (~621 MB RAM en el VPS), `PROVEEDOR_LLM=groq`, `MODELO_LLM=llama-3.3-70b-versatile`, `OCR_MODO=rapidocr` y `GROQ_API_KEY=...`.
 3. **Indexar y activar como servicio permanente (`systemd`):**
    ```bash

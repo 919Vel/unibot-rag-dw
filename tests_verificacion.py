@@ -287,19 +287,26 @@ def test_5_controles_seguridad() -> None:
         )
         assert '"respuesta": "ok"' in salida_groq and mock_post.called
 
+    cap_gemini = {}
+
+    def _mock_generate_gem(**kw):
+        cap_gemini.update(kw)
+        return SimpleNamespace(text='{"respuesta": "ok_gem", "fuentes": [1]}')
+
     cliente_gem_mock = SimpleNamespace(
         models=SimpleNamespace(
             embed_content=lambda **kw: SimpleNamespace(embeddings=[SimpleNamespace(values=[0.1, 0.2])]),
-            generate_content=lambda **kw: SimpleNamespace(text='{"respuesta": "ok_gem", "fuentes": [1]}'),
+            generate_content=_mock_generate_gem,
         )
     )
     with patch.object(proveedor_ia, "_obtener_cliente_gemini", return_value=cliente_gem_mock):
-        vecs = proveedor_ia.generar_embeddings(["hola"], modelo="gemini-embedding-001", proveedor="gemini")
+        vecs = proveedor_ia.generar_embeddings(["hola"], modelo="gemini-embedding-2", proveedor="gemini")
         assert vecs == [[0.1, 0.2]]
         salida_gem = proveedor_ia.generar_respuesta_json(
-            "inst", "preg", {"type": "object"}, modelo="gemini-2.5-flash", proveedor="gemini"
+            "inst", "preg", {"type": "object"}, modelo="gemini-3.5-flash-lite", proveedor="gemini"
         )
         assert '"respuesta": "ok_gem"' in salida_gem
+        assert getattr(cap_gemini["config"], "temperature", None) is None
 
     try:
         validar_archivo(b"<html><script>alert(1)</script></html>", "falso.pdf", max_mb=5)

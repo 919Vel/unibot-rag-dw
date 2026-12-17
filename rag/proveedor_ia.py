@@ -74,6 +74,12 @@ def generar_embeddings(
     )
 
 
+def _soporta_temperature_gemini(modelo: str) -> bool:
+    """Gemini 3.5 Flash-Lite, 3.6+ y Gemini 4 deprecan `temperature`."""
+    mod = modelo.lower()
+    return "gemini-1." in mod or "gemini-2." in mod
+
+
 def generar_respuesta_json(
     instrucciones: str,
     prompt_usuario: str,
@@ -102,16 +108,18 @@ def generar_respuesta_json(
         from google.genai import types
 
         cliente = _obtener_cliente_gemini()
+        cfg = {
+            "system_instruction": instrucciones,
+            "max_output_tokens": 500,
+            "response_mime_type": "application/json",
+            "response_schema": formato_json,
+        }
+        if _soporta_temperature_gemini(mod):
+            cfg["temperature"] = 0
         resp = cliente.models.generate_content(
             model=mod,
             contents=prompt_usuario,
-            config=types.GenerateContentConfig(
-                system_instruction=instrucciones,
-                temperature=0,
-                max_output_tokens=500,
-                response_mime_type="application/json",
-                response_schema=formato_json,
-            ),
+            config=types.GenerateContentConfig(**cfg),
         )
         return (resp.text or "{}").strip()
 
@@ -178,16 +186,16 @@ def transcribir_imagen_ia(
         from google.genai import types
 
         cliente = _obtener_cliente_gemini()
+        cfg = {"max_output_tokens": 2048}
+        if _soporta_temperature_gemini(modelo):
+            cfg["temperature"] = 0
         resp = cliente.models.generate_content(
             model=modelo,
             contents=[
                 instruccion,
                 types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
             ],
-            config=types.GenerateContentConfig(
-                temperature=0,
-                max_output_tokens=2048,
-            ),
+            config=types.GenerateContentConfig(**cfg),
         )
         return (resp.text or "").strip()
 

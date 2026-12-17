@@ -111,7 +111,7 @@ def leer_imagen(
             return texto, MODELO_VISION
         logger.warning("Transcripción con %s insuficiente; aplicando RapidOCR.", MODELO_VISION)
     elif OCR_MODO == "gemini" and usar_vision_fallback:
-        modelo_gem = MODELO_LLM if "gemini" in MODELO_LLM.lower() else "gemini-2.5-flash"
+        modelo_gem = MODELO_LLM if "gemini" in MODELO_LLM.lower() else "gemini-3.5-flash-lite"
         texto = analizar_imagen_con_vision(
             bytes_norm, pregunta_usuario, proveedor="gemini", modelo=modelo_gem
         )
