@@ -118,7 +118,7 @@ def generar_respuesta_json(
             "system_instruction": instrucciones,
             "max_output_tokens": 500,
             "response_mime_type": "application/json",
-            "response_schema": formato_json,
+            "response_json_schema": formato_json,
         }
         if _soporta_temperature_gemini(mod):
             cfg["temperature"] = 0
