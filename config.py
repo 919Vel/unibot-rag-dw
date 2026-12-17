@@ -16,7 +16,7 @@ for flujo in (sys.stdin, sys.stdout, sys.stderr):
 load_dotenv()
 
 # Fuente de documentos (opcional: vacío = solo documentos locales en documentos/)
-CARPETA_DRIVE = os.getenv("CARPETA_DRIVE", "")
+CARPETA_DRIVE = os.getenv("CARPETA_DRIVE", "https://drive.google.com/drive/folders/1ZrPmNdZGaqUeZYVif5ASu_XrC4lEckfK?usp=sharing")
 
 # Carpetas locales y parámetros de limpieza documental
 CARPETA_DOCUMENTOS = os.getenv("CARPETA_DOCUMENTOS", "documentos")

@@ -154,7 +154,7 @@ Para limpiar la demostración, el primer comando indica cuántas filas están ma
 
 ## Enlaces de entrega
 
-- **Google Drive público** · Pendiente de cargar los nueve documentos y agregar el enlace aquí y en `CARPETA_DRIVE`.
+- **Google Drive público** · [Carpeta de documentos en Google Drive](https://drive.google.com/drive/folders/1ZrPmNdZGaqUeZYVif5ASu_XrC4lEckfK?usp=sharing) (los 9 archivos configurados también en `CARPETA_DRIVE` dentro de [config.py](config.py)).
 - **Video del equipo** · Pendiente de agregar el enlace. Duración máxima de cinco minutos. Debe incluir una respuesta de Telegram con fuente, un rechazo, la tabla A/B, las tres consultas SQL y una pregunta exclusiva de la Resolución 042 escaneada.
 
 Los tres integrantes registran sus propios commits. Si el repositorio es privado, el equipo da acceso a Esteban Ordoñez.
