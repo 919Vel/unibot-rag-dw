@@ -26,7 +26,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from config import MAX_ARCHIVO_CHAT_MB, MAX_CONCURRENCIA_LLM, TELEGRAM_TOKEN, resumen_perfil_ia
 from rag.bitacora import resumen_metricas
-from rag.conversaciones_pg import guardar_conversacion
+from rag.conversaciones_pg import asegurar_postgres_activo, guardar_conversacion
 from rag.extraer import extraer_archivo_temporal
 from rag.memoria import MEMORIA
 from rag.responder import OTRA_UNIVERSIDAD, responder_completo
@@ -251,6 +251,7 @@ async def manejar_archivo_o_foto(update: Update, context: ContextTypes.DEFAULT_T
 def main() -> None:
     if not TELEGRAM_TOKEN:
         raise SystemExit("Falta TELEGRAM_TOKEN en el archivo .env (ver README.md).")
+    asegurar_postgres_activo()
     app = Application.builder().token(TELEGRAM_TOKEN).build()
     app.add_handler(CommandHandler("start", inicio))
     app.add_handler(CommandHandler("nuevo", cmd_nuevo))

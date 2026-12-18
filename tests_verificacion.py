@@ -30,7 +30,7 @@ from rag.consultas_dw import (
     consultar_dw_detallado,
     ejecutar_sql_seguro,
 )
-from rag.conversaciones_pg import anonimizar_usuario, guardar_conversacion
+from rag.conversaciones_pg import anonimizar_usuario, asegurar_postgres_activo, guardar_conversacion
 from generar_datos_sinteticos_dw import PROGRAMAS, valor_matricula
 from rag.extraer import extraer_pdf
 from rag.memoria import MemoriaConversacion
@@ -228,6 +228,20 @@ def test_4_memoria_calculadora_y_conversaciones() -> None:
         responder_completo("¿Cuánto vale el parqueadero de moto?", session_id="test_indep", canal="evaluacion")
     fuera_tema = responder_completo("¿A cuánto está el pandebono?", session_id="test_indep", canal="evaluacion")
     assert not fuera_tema["respondida"] and fuera_tema["documento_citado"] is None
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        (tmp_path / ".pgdata").mkdir()
+        (tmp_path / ".pgdata" / "PG_VERSION").write_text("18\n", encoding="utf-8")
+        with (
+            patch("rag.conversaciones_pg.DATABASE_URL", "postgresql://u:p@localhost:5433/unibot_dw"),
+            patch("rag.conversaciones_pg._buscar_pg_ctl", return_value="/usr/lib/postgresql/18/bin/pg_ctl"),
+            patch("rag.conversaciones_pg.psycopg.connect", side_effect=[psycopg.OperationalError("down"), AsyncMock()]),
+            patch("rag.conversaciones_pg.subprocess.run") as mock_run,
+        ):
+            asegurar_postgres_activo(tmp_path)
+            assert mock_run.called and "-D" in mock_run.call_args.args[0]
+
     print("  OK — Memoria, calculadora financiera (40%/30%/30% + 10% electoral) y registro PostgreSQL verificados con rollback.")
 
 

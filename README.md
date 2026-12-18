@@ -39,7 +39,7 @@ python cargar_dw.py
 python generar_documentos_demo.py
 python indexar.py
 python -m rag.responder "¿Cuánto cuesta al día el parqueadero de motocicleta con carné?"
-python bot_telegram.py
+./iniciar_local.sh                  # arranca PostgreSQL local si está detenido y lanza Telegram
 ```
 
 `cargar_dw.py` reconstruye las dimensiones y los hechos sintéticos y conserva los registros de `public.conversaciones`. `indexar.py` usa la carpeta local cuando `CARPETA_DRIVE` está vacía. Para activar la sincronización, configure en [config.py](config.py) el enlace público de la carpeta aprobada o proporciónelo en `.env` mediante `CARPETA_DRIVE`.
