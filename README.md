@@ -37,12 +37,54 @@ Con Ollama en ejecución, configure `TELEGRAM_TOKEN`, `DATABASE_URL` y `DATABASE
 python generar_datos_sinteticos_dw.py
 python cargar_dw.py
 python generar_documentos_demo.py
-python indexar.py
+python indexar.py                               # perfil local -> base_vectorial/
 python -m rag.responder "¿Cuánto cuesta al día el parqueadero de motocicleta con carné?"
-./iniciar_local.sh                  # arranca PostgreSQL local si está detenido y lanza Telegram
+./iniciar_pg_local.sh start                     # inicia PostgreSQL local si está detenido
+./iniciar_local.sh                              # lanza el bot con la configuración de .env
 ```
 
 `cargar_dw.py` reconstruye las dimensiones y los hechos sintéticos y conserva los registros de `public.conversaciones`. `indexar.py` usa la carpeta local cuando `CARPETA_DRIVE` está vacía. Para activar la sincronización, configure en [config.py](config.py) el enlace público de la carpeta aprobada o proporciónelo en `.env` mediante `CARPETA_DRIVE`.
+
+### Modos de IA: modelo local (Ollama) vs. API (Gemini / Groq)
+
+El proyecto soporta ejecución **100 % local** o mediante **API**, usando el selector `PERFIL_IA` en `.env` o la bandera `--perfil` al arrancar cualquier script (ver [config.py](config.py)):
+
+| Perfil | Embeddings | LLM | OCR de escaneados/imágenes | Carpeta ChromaDB |
+| :--- | :--- | :--- | :--- | :--- |
+| `local` | Ollama `embeddinggemma` (768 dim) | Ollama `gemma3:4b` | `gemma3:4b` (respaldo `RapidOCR`) | `base_vectorial/` |
+| `gemini` | Gemini `gemini-embedding-2` (768 dim) | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` | `base_vectorial_gemini/` |
+| `hibrido` | Ollama `embeddinggemma` (768 dim) | `gemini-3.5-flash-lite` | `RapidOCR` | `base_vectorial/` |
+| `groq` | Ollama `embeddinggemma` (768 dim) | Groq `openai/gpt-oss-20b` | `RapidOCR` | `base_vectorial/` |
+
+```bash
+# Ejecutar el bot forzando un perfil específico
+./iniciar_local.sh --perfil local
+./iniciar_local.sh --perfil gemini
+
+# Indexar la base correspondiente cuando cambien documentos o modelos
+.venv/bin/python indexar.py                  # actualiza base_vectorial/
+.venv/bin/python indexar.py --perfil gemini  # actualiza base_vectorial_gemini/
+```
+
+- **No se re-indexa al arrancar:** al cambiar entre `local` y `gemini`, el bot solo abre la carpeta ChromaDB correspondiente (`base_vectorial/` o `base_vectorial_gemini/`) para no mezclar embeddings de distintos modelos. En cada consulta únicamente vectoriza la pregunta del usuario.
+- **Prioridad de variables:** si `.env` define claves individuales (`CARPETA_BASE`, `OCR_MODO`, `MODELO_LLM`, `MODELO_EMBEDDINGS`), estas sobrescriben el valor por defecto de `PERFIL_IA`. Pasar `--perfil local` o `--perfil gemini` en la línea de comandos fuerza los valores limpios de ese perfil.
+
+## Mejoras y funcionalidades añadidas sobre la versión base
+
+Además de adaptar el asistente de SuperFresco a Unicomfacauca Popayán, se incorporaron módulos orientados a precisión, datos estructurados y seguridad:
+
+| Funcionalidad | Archivo principal | Qué resuelve |
+| :--- | :--- | :--- |
+| **Calculadora financiera determinística** | [rag/calculadora.py](rag/calculadora.py) | Evita errores aritméticos de modelos locales pequeños (3B/4B) al simular descuentos de becas, el 10 % electoral del escenario y el plan en **3 cuotas al 0 % (40 % / 30 % / 30 %)** en COP exactos. |
+| **Data Warehouse Modelo Estrella** | [datos/](datos/), [cargar_dw.py](cargar_dw.py), [rag/consultas_dw.py](rag/consultas_dw.py) | Esquema `dw.*` en PostgreSQL compartido con el portafolio documental para consultas exactas de tarifas, cupos, sedes y comparativas, protegido por el rol de solo lectura `unibot_lector`. |
+| **Gráficas PNG automáticas** | [rag/graficas.py](rag/graficas.py) | Genera gráficas limpias en memoria con Matplotlib (`Agg`, seguro en hilos) cuando el usuario compara 2 o más programas, presupuestos, becas, facultades o periodos, y las envía por Telegram. |
+| **OCR y visión multimodal** | [rag/ocr.py](rag/ocr.py) | Lee los PDF escaneados sin texto seleccionable y el afiche PNG con **`gemma3:4b`** (perfil `local`), Gemini Vision (`gemini`) o `RapidOCR` como respaldo / en perfiles `hibrido` y `groq`. |
+| **Adjuntos en vivo en Telegram** | [bot_telegram.py](bot_telegram.py) | Permite enviar una foto o un PDF escaneado (hasta 5 MB y 3 páginas OCR) junto con una pregunta en el comentario del mensaje. |
+| **Seguridad y control de alcance** | [rag/seguridad.py](rag/seguridad.py), [rag/conversaciones_pg.py](rag/conversaciones_pg.py) | Rechaza consultas sobre **otras universidades** sin bloquear preguntas válidas de homologación; aplica guardia SQL, límite de tasa, semáforo de concurrencia, validación de archivos y seudónimos SHA-256 con salt en PostgreSQL. |
+| **Memoria corta de seguimiento** | [rag/memoria.py](rag/memoria.py) | Soporta preguntas de seguimiento por sesión con `/nuevo` para reiniciar el hilo (en RAM y sin datos personales; desactivada por defecto mediante `MEMORIA_ACTIVA=false` en [config.py](config.py)). |
+| **Bitácora operativa (`/metricas`)** | [rag/bitacora.py](rag/bitacora.py) | Registra métricas anónimas en `logs/bitacora_consultas.jsonl` (fuente usada, uso de gráfica/calculadora y latencia). |
+| **Multi-proveedor y despliegue VPS** | [config.py](config.py), [deploy/unibot.service](deploy/unibot.service) | Permite alternar entre Ollama local, Gemini y Groq y ejecutar el bot 24/7 como servicio `systemd`. |
+| **Suite de pruebas y evaluación** | [evaluar_rubrica.py](evaluar_rubrica.py), [evaluar_bot.py](evaluar_bot.py), [tests_verificacion.py](tests_verificacion.py) | Verifica OCR, ChromaDB, Modelo Estrella, seguridad, calculadora, gráficas y la comparativa A/B exigida por la rúbrica. |
 
 ## Funcionamiento
 
@@ -76,22 +118,34 @@ Para ver los diagramas detallados del stack local, el modelo entidad-relación y
 
 Se fijó `DISTANCIA_MAXIMA = 0.55`. En la calibración preliminar, las 12 preguntas documentales tuvieron su primera coincidencia entre 0.24 y 0.52 con fragmentos de 1000 caracteres. El pasaje de bus a Popayán obtuvo 0.56, la receta de sancocho 0.68 y el Mundial de Fútbol 0.88. El umbral elimina esos cruces por similitud y el filtro de institución descarta por separado las preguntas sobre otra universidad, aunque su texto sea similar al portafolio.
 
-## Resultados
+## Resultados y pruebas
 
-```bash
-python evaluar_rubrica.py
-python tests_verificacion.py
-python consultar_conversaciones.py
-```
+### Comandos de prueba, inspección y evaluación
+
+Con PostgreSQL activo (`./iniciar_pg_local.sh start`) y Ollama en ejecución (si usa el perfil local):
+
+| Comando | Qué verifica o muestra |
+| :--- | :--- |
+| `.venv/bin/python evaluar_rubrica.py --perfil local` | Evaluación oficial de la rúbrica: re-indexa con **650** y **1000 caracteres** por fragmento, ejecuta las 15 preguntas reales de [preguntas_prueba.csv](evaluacion/preguntas_prueba.csv), re-indexa con la ganadora y actualiza [evaluacion/resultados.md](evaluacion/resultados.md). No escribe en `public.conversaciones`. |
+| `.venv/bin/python tests_verificacion.py` | Suite integral en 6 bloques: OCR real sobre escaneados/afiche, ChromaDB, Modelo Estrella, calculadora/gráficas/memoria/bitácora, seguridad (SQL, solo lectura, prompt injection, rate limit, otras universidades) y flujo híbrido. |
+| `.venv/bin/python evaluar_bot.py` | 10 casos funcionales del agente (tarifas desde BD, gráficas PNG, memoria y calculadora financiera). |
+| `.venv/bin/python consultar_conversaciones.py` | Ejecuta las tres consultas de [sql/02_consultas.sql](sql/02_consultas.sql) sobre `public.conversaciones`. |
+| `.venv/bin/python ver_base.py --perfil local` | Lista los fragmentos en ChromaDB y su método (`digital`, `ocr_escaneado`, `ocr_imagen`). Agregue un ID (ej. `frag-0044`) para inspeccionar `motor_ocr` (`gemma3:4b`) y el texto extraído. |
+| `.venv/bin/python -m rag.fragmentar` | Muestra cuántos fragmentos genera el texto digital y sus tamaños mínimo/máximo sin modificar la base vectorial. |
+| `.venv/bin/python preguntar.py --perfil local` | Consola interactiva para probar preguntas puntuales sin Telegram ni registro en PostgreSQL. |
+
+### Evaluación A/B de tamaño de fragmento
+
+El parámetro `TAMANO_FRAGMENTO` define el **tamaño máximo en caracteres de cada fragmento** (no la cantidad de fragmentos): `650` produce más fragmentos y más cortos; `1000` produce menos fragmentos y más completos.
 
 | Configuración | Tamaño (caracteres) | Documentos encontrados | Correctas | Parciales | Incorrectas | Rechazos | Tiempo promedio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | 650 | 12/12 | 10 | 2 | 0 | 3/3 | 5.78 s |
-| B | 1000 | 12/12 | 10 | 2 | 0 | 3/3 | 5.00 s |
+| A | 650 | 12/12 | 10 | 2 | 0 | 3/3 | 5.75 s |
+| B | 1000 | 12/12 | 11 | 1 | 0 | 3/3 | 5.19 s |
 
-Se dejó **1000 caracteres** como valor predeterminado. Ambas configuraciones empataron en calidad y la de 1000 promedió 5,00 s frente a 5,78 s.
+Se eligió **B (1000 caracteres)**. Superó a A tanto en calidad (**11 correctas y 1 parcial** frente a 10 y 2) como en velocidad promedio (**5.19 s** frente a **5.75 s**), manteniendo `12/12` documentos encontrados, `0` incorrectas y `3/3` rechazos.
 
-La [evaluación completa](evaluacion/resultados.md) incluye las 30 respuestas del experimento y la justificación del tamaño elegido. Las pruebas de evaluación no escriben en `public.conversaciones`.
+La [evaluación completa](evaluacion/resultados.md) incluye las 30 respuestas del experimento y el detalle de cada corrida. Las pruebas de evaluación no escriben en `public.conversaciones`.
 
 ### Consultas de conversaciones
 
@@ -154,7 +208,7 @@ Para limpiar la demostración, el primer comando indica cuántas filas están ma
 - Gemma 3 puede transcribir mal una cifra en una imagen borrosa o confundir una fila de una tabla. Telegram muestra la fuente para verificar el dato.
 - La distancia coseno y el filtro de instituciones pueden dejar pasar similitudes accidentales o excluir paráfrasis. El modelo puede devolver un rechazo si los fragmentos disponibles son insuficientes.
 - **Compromiso exacto del parámetro `DISTANCIA_MAXIMA` (`0.55` vs `0.61`):** En la prueba con el lote de 30 preguntas de demostración, 3 preguntas válidas quedaron excluidas por superar `0.55`: multa por retraso en biblioteca (`0.5657` en el top-1 y `0.5769` en `Circular_019`), países de intercambio internacional (`0.5753` en `Manual_Bienestar`) y préstamo de portátiles en biblioteca (`0.6070` en `Circular_019`). Subir `DISTANCIA_MAXIMA` a `0.61` permitiría responder las tres, pero abriría la puerta a falsos positivos fuera de tema que comparten palabras como «Popayán» o «cuesta» (por ejemplo, *"¿Cuánto cuesta un pasaje de bus de Cali a Popayán?"*, cuya distancia mínima fue `0.5653`). Se mantuvo `0.55` para priorizar cero respuestas inventadas fuera de dominio, dejando documentada esa franja de solapamiento (`0.56`–`0.61`).
-- En la evaluación, la tarifa de Ingeniería de Sistemas se respondió con la cifra correcta y una cita del catálogo SQL. La respuesta sobre el descuento electoral identificó el porcentaje, pero confundió el beneficio con el que se acumula.
+- En la evaluación, la configuración B (`1000` caracteres) tuvo 11 correctas y 1 parcial: la respuesta sobre el descuento electoral identificó el 10 %, pero confundió el beneficio con el que se acumula. En A (`650`), la tarifa de Ingeniería de Sistemas también se respondió con la cifra exacta (`$4.950.000`), pero citó el catálogo SQL en lugar del PDF.
 - El código de persona es un seudónimo estable. El texto libre puede incluir datos que el participante escriba, por lo que el saludo pide evitar información personal.
 
 ## Despliegue en VPS (Vultr) y PostgreSQL en la nube (Supabase / Neon)
