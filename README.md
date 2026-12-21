@@ -231,3 +231,8 @@ El mismo repositorio funciona tanto en local (Ollama por defecto) como desplegad
    sudo cp deploy/unibot.service /etc/systemd/system/unibot.service
    sudo systemctl daemon-reload && sudo systemctl enable --now unibot
    ```
+
+## Enlaces
+
+- **Video explicativo (YouTube):** https://youtu.be/PvvpLgCSMTQ
+- **Carpeta de documentos (Google Drive):** [Documentos del proyecto en Google Drive](https://drive.google.com/drive/folders/1ZrPmNdZGaqUeZYVif5ASu_XrC4lEckfK?usp=sharing) (los 9 archivos configurados también en `CARPETA_DRIVE` dentro de [config.py](config.py)).
